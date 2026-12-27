@@ -108,6 +108,14 @@ See [BUILD.md](BUILD.md) for more details.
 - For suspected security issues, use GitHub's [private vulnerability reporting](https://github.com/DoubtfulTurnip/Gotify-Ext/security) where available; do not post sensitive details publicly.
 - The extension's browser permission prompt is scoped to the selected server. It does not request unrestricted server-side CORS or transmit credentials to unrelated hosts.
 
-## Credits
+## Credits and licensing
 
-Forked from [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext). Logo from [gotify/logo](https://github.com/gotify/logo). This project is an unofficial Gotify client; it is not affiliated with the Gotify project. See the upstream attribution and repository files for licensing information.
+This is a fork of [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext), originally created by Stewart Thomson. This extension is an unofficial Gotify client and is not affiliated with the Gotify project.
+
+The artwork comes from [gotify/logo](https://github.com/gotify/logo) and is distributed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The original Go gopher was designed by [Renée French](https://reneefrench.blogspot.com/). The upstream logo project also credits Choi Wong and Pander Musubi for the notification icon. The extension uses browser-icon-sized copies of the artwork.
+
+No repository-wide software licence is declared in either this fork or its upstream repository. The artwork licence applies to the artwork only, not the extension source code. Dependencies retain their respective licences.
+
+## Maintainer note
+
+I build and maintain this primarily for my own use, with substantial help from AI. I share it in the hope it may be useful to others; feedback is welcome.
