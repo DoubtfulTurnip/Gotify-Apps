@@ -1,8 +1,38 @@
+<div align="center">
+
+<img src="src/assets/logo-128.png" width="88" alt="Gotify Notifications logo">
+
 # Gotify Notifications
 
-A Firefox and LibreWolf browser extension for [Gotify](https://gotify.net/). A compact notification inbox with app icons, Markdown, light/dark appearance and reliable background delivery.
+**A compact, dependable browser inbox for your self-hosted Gotify server.**
 
-![Gotify logo](src/assets/logo-128.png)
+[![Latest signed release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Ext?label=release)](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest)
+[![CI](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml)
+![Firefox and LibreWolf](https://img.shields.io/badge/browser-Firefox%20%7C%20LibreWolf-6b65b9)
+
+[Download latest signed XPI](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Ext/issues)
+
+</div>
+
+A streamlined browser extension for [Gotify](https://gotify.net/), with secure setup, reliable background recovery and a clean inbox. No additional server software required.
+
+| Compact inbox | Secure setup |
+| :---: | :---: |
+| <img src="docs/images/inbox.png" width="320" alt="Compact dark notification inbox with unread indicators and optional display settings"> | <img src="docs/images/setup.png" width="320" alt="First-run connection form with server address and masked client token"> |
+
+*Screenshots use synthetic messages and an example server.*
+
+## Contents
+
+- [Features](#features)
+- [Installation](#installation)
+- [Connect to your server](#connect-to-your-server)
+- [Instant notifications](#instant-notifications-server-administrators)
+- [Connection status and catch-up](#connection-status-and-catch-up)
+- [Markdown](#markdown)
+- [Building from source](#building-from-source)
+- [Contributing and security](#contributing-and-security)
+- [Credits](#credits)
 
 ## Features
 
@@ -13,7 +43,7 @@ A Firefox and LibreWolf browser extension for [Gotify](https://gotify.net/). A c
 - **Markdown and actions**: rich formatting, explicit remote-image loading, copy and safe HTTP(S) links. Deleting messages requires confirmation.
 - **Multiple servers**: independent status and unread counts; resizable pop-out window.
 
-Forked from [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext). Logo from [gotify/logo](https://github.com/gotify/logo).
+
 
 ## Installation
 
@@ -70,3 +100,14 @@ npm run build:xpi
 Local builds are unsigned. The existing Mozilla submission workflow produces the signed release after review; do not disable browser signature verification.
 
 See [BUILD.md](BUILD.md) for more details.
+
+## Contributing and security
+
+- Use the [issue tracker](https://github.com/DoubtfulTurnip/Gotify-Ext/issues) for reproducible bugs and feature requests. Include the extension and server versions, browser, and redacted error details.
+- Run the test suite and build before opening a pull request. Never include real client tokens, URLs, notification content or browser profiles in test fixtures or issue reports.
+- For suspected security issues, use GitHub's [private vulnerability reporting](https://github.com/DoubtfulTurnip/Gotify-Ext/security) where available; do not post sensitive details publicly.
+- The extension's browser permission prompt is scoped to the selected server. It does not request unrestricted server-side CORS or transmit credentials to unrelated hosts.
+
+## Credits
+
+Forked from [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext). Logo from [gotify/logo](https://github.com/gotify/logo). This project is an unofficial Gotify client; it is not affiliated with the Gotify project. See the upstream attribution and repository files for licensing information.
