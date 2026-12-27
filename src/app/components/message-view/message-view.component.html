@@ -30,7 +30,7 @@
   <div *ngIf="sortedMessages().length === 0 && numLoading === 0" class="empty-state">
     <mat-icon class="empty-icon">notifications_none</mat-icon><h2>No messages to show</h2><p>New alerts will appear here.</p>
   </div>
-  <ng-container *ngFor="let group of groups()">
+  <ng-container *ngFor="let group of groups(); trackBy: trackGroup">
     <button *ngIf="groupByApp" class="group-title" type="button" (click)="toggleGroup(group.key)" [attr.aria-expanded]="!collapsedGroups.has(group.key)">{{group.label}} <span>{{group.entries.length}}</span><mat-icon>{{collapsedGroups.has(group.key) ? 'expand_more' : 'expand_less'}}</mat-icon></button>
     <ng-container *ngIf="!groupByApp || !collapsedGroups.has(group.key)">
       <article *ngFor="let message of group.entries; trackBy: trackMessage" class="message-row" [class.is-unread]="isUnread(message)" [class.is-urgent]="display.priority &amp;&amp; priorityTier(message.priority)==='urgent'">

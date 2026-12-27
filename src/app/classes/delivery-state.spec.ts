@@ -23,9 +23,9 @@ describe("delivery reconciliation", () => {
     const first = await reconcileRecord(r,host,async () => page([8,7,6],6),1);
     expect(first.complete).toBeFalse(); expect(r.cursor).toBe(2);
     const recovered = restoreRecord(JSON.parse(JSON.stringify(r)));
-    const resumed = await reconcileRecord(recovered,host,async before => before===6 ? page([5,4,3],3) : page([2,1]),3);
+    const resumed = await reconcileRecord(recovered,host,async before => before===0 ? page([10,9,8],8) : before===6 ? page([5,4,3],3) : page([2,1]),3);
     expect(resumed.complete).toBeTrue();
-    expect(recovered.cursor).toBe(8); expect(recovered.unread).toEqual([8,7,6,5,4,3]);
+    expect(recovered.cursor).toBe(8); expect(recovered.unread).toEqual([8,7,6,10,9,5,4,3]);
   });
   it("does not advance cursor if a failed request or invalid pagination occurs", async () => {
     const r = restoreRecord({cursor:2,unread:[],seen:[]});
@@ -43,5 +43,19 @@ describe("delivery reconciliation", () => {
     expect(permissionPattern("https://example.test:9443/gotify")).toBe("https://example.test/*");
     expect(permissionPattern("https://u:p@example.test")).toBeNull();
     expect(permissionPattern("https://example.test/?token=secret")).toBeNull();
+  });
+  it("does not resurrect a message explicitly read before background polling", async () => {
+    const r = restoreRecord({cursor:3,unread:[],seen:[]});
+    markRecordRead(r,5);
+    await reconcileRecord(r,host,async ()=>page([5,4,3]));
+    expect(r.unread).toEqual([4]); expect(r.cursor).toBe(5);
+  });
+  it("checks the newest page during backlog without skipping the old checkpoint", async () => {
+    const r=restoreRecord({cursor:2,unread:[8,7,6],seen:[8,7,6],scanBefore:6,scanHigh:8});
+    const calls:number[]=[];
+    const out=await reconcileRecord(r,host,async before=>{calls.push(before);return before===0?page([12,11,10],10):page([5,4,3],3);},1);
+    expect(calls).toEqual([0,6]);expect(out.complete).toBeFalse();
+    expect(r.cursor).toBe(2);expect(r.scanBefore).toBe(3);expect(r.scanHigh).toBe(8);
+    expect(r.unread).toContain(12);
   });
 });

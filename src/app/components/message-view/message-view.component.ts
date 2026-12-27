@@ -268,6 +268,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
     }).map(({message}) => message);
   }
 
+  public trackGroup = (_: number, group: {key: string}) => group.key;
   public trackMessage = (_: number, message: Message) => this.messageKey(message);
 
   public messageKey(message: Message): string {

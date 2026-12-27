@@ -48,6 +48,9 @@ export function observeId(record: DeliveryRecord, id: number): boolean {
 
 export function markRecordRead(record: DeliveryRecord, id?: number): void {
   record.unread = id === undefined ? [] : record.unread.filter(candidate => candidate !== id);
+  if (validId(id) && (record.cursor === null || id > record.cursor) && !record.seen.includes(id)) {
+    record.seen.push(id);
+  }
 }
 
 export interface Page { messages: unknown[]; paging: { since: number }; }
@@ -64,6 +67,21 @@ export async function reconcileRecord(
   const newMessages: Message[] = [];
   let before = record.scanBefore || 0;
   let high = record.scanHigh || 0;
+  // Keep the newest notifications timely even during lengthy older backfill.
+  // Do not move scanHigh or the old checkpoint: that would lose the gap
+  // between the original snapshot and the newest page.
+  if (before) {
+    const latest = await getPage(0);
+    if (!active()) { return {complete: false, newMessages: []}; }
+    if (!Array.isArray(latest.messages)) { throw new Error("Invalid message response"); }
+    for (const raw of latest.messages) {
+      if (!raw || typeof raw !== "object" || !validId((raw as Message).id)) {
+        throw new Error("Invalid message identifier");
+      }
+      const msg = new Message().deserialize(raw).setURL(url);
+      if (observeId(record,msg.id)) { newMessages.push(msg); discovered(msg); }
+    }
+  }
   for (let i = 0; i < maxPages; i++) {
     const page = await getPage(before);
     if (!active()) { return {complete: false, newMessages: []}; }
