@@ -25,4 +25,15 @@ describe("AppComponent", () => {
     const compiled = fixture.debugElement.nativeElement;
     expect(compiled.querySelector(".toolbar-title").textContent).toContain("Gotify");
   });
+
+  it("reports mixed server status accurately instead of falsely announcing live", () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance;
+    const status = {"https://one.example": {state: "live", unread: [1]}, "https://two.example": {state: "permission", unread: [1, 2]}};
+    expect(app.statusLabel(status)).toBe("Permission needed");
+    expect(app.unreadCount(status)).toBe(3);
+    app.currentURL = "https://one.example";
+    expect(app.statusLabel(status)).toBe("Live");
+    expect(app.unreadCount(status)).toBe(1);
+  });
 });

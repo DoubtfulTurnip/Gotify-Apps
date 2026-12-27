@@ -75,7 +75,7 @@ jobs:
         run: npm run lint --if-present
 
       - name: Test
-        run: npm test --if-present -- --watch=false --browsers=ChromeHeadless || true
+        run: npm test -- --watch=false --browsers=ChromeHeadless
 
       - name: Audit (high severity)
         run: npm run audit --if-present

@@ -20,6 +20,14 @@
         "typescript"
       ],
       "allowedVersions": "<6.0.0"
+    },
+    {
+      "description": "Zone.js testing currently patches Jasmine APIs that Jasmine 6+ makes read-only; hold test packages pending compatible upstream support",
+      "matchPackageNames": [
+        "jasmine-core",
+        "@types/jasmine"
+      ],
+      "allowedVersions": "<6.0.0"
     }
   ]
 }

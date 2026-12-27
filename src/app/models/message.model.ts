@@ -26,7 +26,13 @@ export class Message implements Deserializable {
   public url: string;
 
   public deserialize(input: any): this {
-    Object.assign(this, input);
+    const source = input && typeof input === "object" ? input : {};
+    this.id = Number.isSafeInteger(source.id) ? source.id : 0;
+    this.appid = Number.isSafeInteger(source.appid) ? source.appid : 0;
+    this.priority = Number.isFinite(source.priority) ? source.priority : 0;
+    this.title = typeof source.title === "string" ? source.title : "Notification";
+    this.message = typeof source.message === "string" ? source.message : "";
+    this.date = typeof source.date === "string" ? source.date : "";
     this.extras = input && typeof input.extras === "object" && input.extras !== null && !Array.isArray(input.extras)
       ? input.extras as GotifyMessageExtras
       : {};
@@ -54,7 +60,7 @@ export class Message implements Deserializable {
     if (typeof value !== "string") { return null; }
     try {
       const parsed = new URL(value);
-      return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname ? parsed.href : null;
+      return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname && !parsed.username && !parsed.password ? parsed.href : null;
     } catch (_) {
       return null;
     }

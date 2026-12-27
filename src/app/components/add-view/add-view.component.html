@@ -1,55 +1,59 @@
-<div id="add-container">
-  <div id="form-container">
-    <mat-form-field appearance="fill">
-      <mat-label>URL</mat-label>
-      <input matInput [formControl]="url" type="url" required>
-      <mat-error *ngIf="url.invalid">{{getError(url)}}</mat-error>
-    </mat-form-field>
-    <br>
-    <mat-form-field appearance="fill">
-      <mat-label>Token or Login</mat-label>
-      <mat-select [formControl]="authType" required>
-        <mat-option value="token">Token</mat-option>
-        <mat-option value="login">Login</mat-option>
-      </mat-select>
-      <mat-error *ngIf="authType.invalid">{{getError(authType)}}</mat-error>
-      <mat-hint *ngIf="authType.value === 'login'" class="auth-hint">
-        Used once to create an access token. Your username and password are not saved.
-      </mat-hint>
-    </mat-form-field>
-    <br>
-    <br>
-    <mat-form-field *ngIf="authType.value === 'token'; else loginFields">
-      <mat-label>Token</mat-label>
-      <input matInput [formControl]="token" type="text" required>
-      <mat-error *ngIf="token.invalid">{{getError(token)}}</mat-error>
-    </mat-form-field>
-    <ng-template #loginFields>
-      <ng-container *ngIf="authType.value === 'login'">
-        <mat-form-field>
-          <mat-label>App Name</mat-label>
-          <input matInput [formControl]="appName" type="text" required>
-          <mat-error *ngIf="appName.invalid">{{getError(appName)}}</mat-error>
-        </mat-form-field>
-        <br>
-        <mat-form-field>
-          <mat-label>Username</mat-label>
-          <input matInput [formControl]="userName" type="text" required>
-          <mat-error *ngIf="userName.invalid">{{getError(userName)}}</mat-error>
-        </mat-form-field>
-        <br>
-        <mat-form-field>
-          <mat-label>Password</mat-label>
-          <input matInput [formControl]="password" type="password" required>
-          <mat-error *ngIf="password.invalid">{{getError(password)}}</mat-error>
-        </mat-form-field>
+<section class="setup">
+  <header class="setup-heading">
+    <span class="eyebrow">GET STARTED</span>
+    <h2>Connect to Gotify</h2>
+    <p>Enter your server address. We'll check how notifications can reach you securely.</p>
+  </header>
+  <form *ngIf="!apiReady" (ngSubmit)="Add()">
+    <fieldset [disabled]="submitting">
+      <label for="server-url">Server address</label>
+      <input id="server-url" [formControl]="url" (input)="allowHttp = false" type="url" autocomplete="url" placeholder="https://gotify.example.com" required>
+      <p class="hint" *ngIf="invalidUrl">Enter a valid HTTP or HTTPS address, without credentials, a query or a fragment.</p>
+      <label class="warning" *ngIf="insecure"><input type="checkbox" [(ngModel)]="allowHttp" name="allowHttp"> Allow HTTP for this server. Credentials and messages are not encrypted.</label>
+      <label for="auth-type">Sign in with</label>
+      <select id="auth-type" [formControl]="authType">
+        <option value="token">Client token (recommended)</option>
+        <option value="login">Username and password</option>
+      </select>
+      <ng-container *ngIf="authType.value === 'token'">
+        <label for="client-token">Client token</label>
+        <input id="client-token" [formControl]="token" type="password" autocomplete="off" spellcheck="false" required>
+        <p class="hint">In Gotify, open Clients to create a client token. Don't use an application token.</p>
       </ng-container>
-    </ng-template>
+      <ng-container *ngIf="authType.value === 'login'">
+        <p class="hint">Used once to create a client token. Your username and password are not saved.</p>
+        <label for="client-name">Client name</label>
+        <input id="client-name" [formControl]="appName" required>
+        <label for="username">Username</label>
+        <input id="username" [formControl]="userName" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" [formControl]="password" type="password" autocomplete="current-password" required>
+      </ng-container>
+      <button class="primary" type="submit" [disabled]="AnyFormControlInvalid() || submitting">{{submitting ? 'Checking…' : 'Test connection'}}</button>
+    </fieldset>
+  </form>
+  <p *ngIf="status" class="connection-status" [class.success]="statusKind === 'success'" [class.failure]="statusKind === 'error'" role="status" aria-live="polite">{{status}}</p>
+  <div class="result" *ngIf="apiReady">
+    <button *ngIf="liveReady" class="primary" type="button" (click)="finish('live')" [disabled]="submitting">Finish setup</button>
+    <ng-container *ngIf="!liveReady">
+      <button class="primary" type="button" (click)="retryStream()" [disabled]="submitting">Test instant notifications again</button>
+      <button class="secondary" type="button" (click)="finish('poll')" [disabled]="submitting">Continue with periodic checks</button>
+      <p class="hint">Messages will be checked in the background, with a short delay.</p>
+    </ng-container>
+    <button class="secondary" type="button" (click)="reset()" [disabled]="submitting">Change connection details</button>
   </div>
-  <div id="btn-container">
-    <button color="primary" mat-raised-button (click)="Add()" [disabled]="AnyFormControlInvalid() || submitting">
-      <mat-icon *ngIf="submitting" class="spin">autorenew</mat-icon>
-      {{submitting ? 'Adding...' : 'ADD'}}
-    </button>
-  </div>
-</div>
+  <details *ngIf="status && !liveReady && !submitting" class="advanced" [open]="apiReady">
+    <summary>Server connection settings (administrator)</summary>
+    <p>Use the exact browser origin below. Merge the entries into existing server settings; keep any other trusted origins. Restart Gotify after editing, then test again.</p>
+    <label for="server-version">Gotify version</label>
+    <select id="server-version" [(ngModel)]="major">
+      <option [ngValue]="null">Choose server version</option><option [ngValue]="2">2.x (config.yml)</option><option [ngValue]="3">3.x (environment variables)</option>
+    </select>
+    <ng-container *ngIf="snippet">
+      <pre tabindex="0">{{snippet}}</pre>
+      <button class="secondary" type="button" (click)="copyConfig()">{{copied ? 'Copied' : 'Copy configuration'}}</button>
+    </ng-container>
+    <p class="hint" *ngIf="major && !snippet">The exact extension origin is only available in an installed Firefox or LibreWolf extension.</p>
+    <a href="https://gotify.net/docs/config" target="_blank" rel="noopener noreferrer">Gotify configuration guide</a>
+  </details>
+</section>

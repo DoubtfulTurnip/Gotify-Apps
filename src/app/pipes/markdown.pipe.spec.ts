@@ -42,7 +42,7 @@ describe("MarkdownPipe URL safety", () => {
       SecurityContext.HTML,
       pipe.transform('![x" onerror="alert(1)](https://example.com/image.png)', true),
     ) || "";
-    expect(html).toContain('alt="x&quot; onerror=&quot;alert(1)"');
+    expect(html).toMatch(/alt="x(?:&quot;|&#34;) onerror=(?:&quot;|&#34;)alert\(1\)"/);
     expect(html).not.toContain(' onerror="alert(1)"');
   });
 

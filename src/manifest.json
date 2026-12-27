@@ -18,7 +18,7 @@
   "permissions": [
     "storage",
     "downloads",
-    "<all_urls>"
+    "alarms"
   ],
   "browser_action": {
     "default_popup": "index.html",
@@ -32,5 +32,9 @@
     "gecko": {
       "id": "gotify-markdown@custom"
     }
-  }
+  },
+  "optional_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ]
 }

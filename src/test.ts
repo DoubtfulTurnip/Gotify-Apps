@@ -6,7 +6,7 @@
     },
     onChanged: {addListener: () => undefined},
   },
-  runtime: {connect: () => ({})},
+  runtime: {id: "fixture", connect: () => ({}), onMessage:{addListener:()=>undefined}, sendMessage:(_msg:any,cb:any)=>cb?.({ok:true}), getURL:()=>"moz-extension://00000000-0000-4000-8000-000000000001/index.html"}, permissions:{contains:(_,cb)=>cb(true),request:(_,cb)=>cb(true)},
   browserAction: {setBadgeText: () => undefined},
 };
 

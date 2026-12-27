@@ -1,77 +1,92 @@
 import {Injectable} from "@angular/core";
-import {from, merge, Observable, Subject} from "rxjs";
-import {map, mergeMap, share} from "rxjs/operators";
+import {BehaviorSubject,from,merge,Observable,Subject} from "rxjs";
 import {GotifySocket} from "../classes/gotify-socket";
+import {ConnectionConfig,DeliveryMode,DeliveryStatusMap,permissionPattern} from "../classes/delivery-state";
+import {Message} from "../models/message.model";
 
-@Injectable({
-  providedIn: "root",
-})
+@Injectable({providedIn:"root"})
 export class SocketService {
-  private socketsMap = new Map<string, GotifySocket>(); // Hold all registered sockets
+  private socketsMap=new Map<string,GotifySocket>();
+  private connections=new BehaviorSubject<GotifySocket[]>([]);
+  private opened=new Subject<GotifySocket>();
+  private statusSubject=new BehaviorSubject<DeliveryStatusMap>({});
+  private messages=new Subject<Message>();
+  public sockets=this.connections.asObservable();
+  public status$=this.statusSubject.asObservable();
+  public messages$=this.messages.asObservable();
+  public $=new Observable<GotifySocket>(observer=>{
+    for(const value of this.socketsMap.values())observer.next(value);
+    return this.opened.subscribe(observer);
+  });
+  private loaded?:Promise<boolean>;
 
-  private openSocketSubject = new Subject();
-
-  private closeSocketSubject = new Subject();
-
-  private closeSocket = this.closeSocketSubject.pipe(
-    map((url: string) => {
-        if (this.socketsMap.get(url)) {
-          this.socketsMap.get(url)
-            .CloseConnection();
-
-          return this.socketsMap.delete(url);
-        }
-      },
-    ),
-  );
-
-  /**
-   * Stream of registered sockets
-   */
-  public sockets = merge(this.initSocket(), this.openSocketSubject, this.closeSocket).pipe(map(() => Array.from(this.socketsMap.values())));
-
-  public $ = merge(this.initSocket(), this.openSocketSubject).pipe(share()); // Only want one instance
-
-  /**
-   * Return all previously registered sockets
-   */
-  public initSocket() {
-    return from(this.socketsMap.values());
-  }
-
-  public open(url: string, token: string) {
-    this.close(url);
-    this.socketsMap.set(url, (new GotifySocket(url)).OpenConnection(token));
-
-    this.openSocketSubject.next(this.socketsMap.get(url));
-  }
-
-  /**
-   * Close a socket by key
-   */
-  public close(url) {
-    this.closeSocketSubject.next(url);
-  }
-
-  public loadConnections() {
-    return new Promise((resolve) => {
-      chrome.storage.local.get("connections", (res) => {
-        if (res && "connections" in res) {
-          const connections = res.connections as Array<{url: string; token: string}>;
-          for (const connectionInfo of connections) {
-            this.open(connectionInfo.url, connectionInfo.token);
-          }
-        }
-        resolve(true);
-      });
+  constructor(){
+    chrome.storage.onChanged.addListener((changes,area)=>{
+      if(area!=="local")return;
+      if(changes.connections)this.applyConnections(changes.connections.newValue);
+      if(changes.deliveryStatus)this.statusSubject.next((changes.deliveryStatus.newValue||{}) as DeliveryStatusMap);
+    });
+    chrome.runtime.onMessage?.addListener((request,sender)=>{
+      if(sender.id!==chrome.runtime.id||request?.kind!=="gotify-delivery"||!request.message)return;
+      const raw=request.message;
+      if(this.socketsMap.has(raw.url))this.messages.next(new Message().deserialize(raw).setURL(raw.url));
     });
   }
-
-  public getSocket(url: string): GotifySocket {
-    return this.socketsMap.get(url);
+  private applyConnections(value:unknown):void{
+    const configs=Array.isArray(value)?value as ConnectionConfig[]:[];
+    const next=new Map<string,GotifySocket>();
+    const newSockets:GotifySocket[]=[];
+    for(const c of configs){
+      if(!c||typeof c.url!=="string"||typeof c.token!=="string"||!permissionPattern(c.url))continue;
+      const old=this.socketsMap.get(c.url);
+      if(old&&old.GetToken()===c.token&&old.deliveryMode===(c.deliveryMode||"live")){next.set(c.url,old);continue;}
+      const socket=new GotifySocket(c.url,c.deliveryMode||"live").SetToken(c.token);next.set(c.url,socket);newSockets.push(socket);
+    }
+    this.socketsMap=next;
+    this.connections.next([...next.values()]);
+    newSockets.forEach(s=>this.opened.next(s));
   }
-
-  public getNumConnections() {
-    return this.socketsMap.size;
+  public initSocket(){return from(this.socketsMap.values());}
+  private send(request:unknown):Promise<boolean>{
+    return new Promise(resolve=>{
+      if(!chrome.runtime.sendMessage){resolve(false);return;}
+      chrome.runtime.sendMessage(request,result=>resolve(!chrome.runtime.lastError&&result?.ok!==false));
+    });
+  }
+  public async open(url:string,token:string,deliveryMode:DeliveryMode="live"):Promise<boolean>{
+    const ok=await this.send({kind:"gotify-configure",connection:{url,token,deliveryMode}});
+    if(ok){
+      // Storage change usually arrives first; synchronise once more so a
+      // wizard can navigate after awaiting the confirmed background write.
+      await this.reload();
+    }
+    return ok;
+  }
+  public async close(url:string):Promise<boolean>{
+    const ok=await this.send({kind:"gotify-remove",url});
+    if(ok)await this.reload();
+    return ok;
+  }
+  private reload():Promise<boolean>{
+    return new Promise(resolve=>chrome.storage.local.get(["connections","deliveryStatus"],res=>{
+      this.applyConnections(res?.connections);
+      this.statusSubject.next((res?.deliveryStatus||{}) as DeliveryStatusMap);
+      resolve(!chrome.runtime.lastError);
+    }));
+  }
+  public loadConnections(){
+    if(!this.loaded)this.loaded=this.reload();
+    return this.loaded;
+  }
+  public getSocket(url:string){return this.socketsMap.get(url);}
+  public getNumConnections(){return this.socketsMap.size;}
+  public markRead(url:string,id?:number):void{void this.send({kind:"gotify-read",url,id});}
+  public refresh():void{void this.send({kind:"gotify-refresh"});}
+  public requestPermission(url:string):Promise<boolean>{
+    const pattern=permissionPattern(url);
+    if(!pattern||!this.socketsMap.has(url)||!chrome.permissions)return Promise.resolve(false);
+    return new Promise(resolve=>chrome.permissions.request({origins:[pattern]},granted=>{
+      if(granted)this.refresh();resolve(granted&&!chrome.runtime.lastError);
+    }));
   }
 }

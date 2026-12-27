@@ -10,9 +10,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -22,5 +27,6 @@ jobs:
           node-version: '26'
           cache: 'npm'
       - run: npm ci
+      - run: npm test -- --watch=false --browsers=ChromeHeadless
       - run: npm run audit
       - run: npm run build:xpi
