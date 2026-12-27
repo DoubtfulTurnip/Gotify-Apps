@@ -57,10 +57,10 @@
       "terser": "^5.51.3"
     },
     "@npmcli/package-json": {
-      "glob": "14.0.9"
+      "glob": "15.0.3"
     },
     "cacache": {
-      "glob": "14.0.9"
+      "glob": "15.0.3"
     },
     "glob@14": {
       "minimatch": "11.0.22"
