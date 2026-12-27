@@ -21,16 +21,9 @@ const DIST_MANIFEST = path.join(DIST_DIR, "manifest.json");
 const OUTPUT_XPI = path.join(__dirname, "dist", "gotify-markdown.xpi");
 
 function printInstructions() {
-  console.log("\nInstallation instructions:");
-  console.log("  1. Open LibreWolf/Firefox");
-  console.log("  2. Go to about:config, set xpinstall.signatures.required = false");
-  console.log("  3. Go to about:addons (Ctrl+Shift+A)");
-  console.log('  4. Click gear icon > "Install Add-on From File..."');
-  console.log("  5. Select: " + OUTPUT_XPI);
-  console.log("\n  After installing, check about:debugging#/runtime/this-firefox for the");
-  console.log("  extension's Internal UUID and add it to your Gotify docker-compose config:");
-  console.log("    GOTIFY_SERVER_STREAM_ALLOWEDORIGINS: add the UUID");
-  console.log("    GOTIFY_SERVER_CORS_ALLOWORIGINS: add moz-extension://<UUID>");
+  console.log("\nThis local XPI is unsigned. Keep signature verification enabled.");
+  console.log("For development, open about:debugging#/runtime/this-firefox and load dist/gotify-ext/manifest.json temporarily.");
+  console.log("Install the Mozilla-signed release XPI for normal use, then follow the extension's connection wizard.");
 }
 
 /**

@@ -1,75 +1,48 @@
 <mat-sidenav-container>
-  <mat-sidenav class="center" #sidenav mode="side" [fixedInViewport]="true" [fixedTopGap]="0" [fixedBottomGap]="0">
-    <mat-nav-list align="center">
-      <mat-list-item routerLink='/add' (click)="sidenav.close()">
-        <p>Add New Server</p>
-      </mat-list-item>
+  <mat-sidenav #sidenav mode="over" class="drawer" [fixedInViewport]="true">
+    <h2>Servers</h2>
+    <mat-nav-list>
+      <mat-list-item routerLink="/add" (click)="sidenav.close()">Add server</mat-list-item>
+      <mat-list-item routerLink="/server" (click)="sidenav.close()">All servers</mat-list-item>
       <div *ngIf="sockets.sockets | async as servers">
-        <hr>
-        <mat-list-item routerLink='/server' (click)="sidenav.close()">
-          <p>All</p>
-        </mat-list-item>
-        <hr>
-        <mat-list-item color="primary" *ngFor="let server of servers"
-                       [routerLink]="['/server/' + encodeURL(server.url)]" (click)="sidenav.close()">
-          <p>{{ server.url }}</p>
-        </mat-list-item>
+        <mat-list-item *ngFor="let server of servers" [routerLink]="['/server/' + encodeURL(server.url)]" (click)="sidenav.close()">{{server.url}}</mat-list-item>
       </div>
     </mat-nav-list>
   </mat-sidenav>
-
-  <mat-sidenav class="center" #sidenav mode="side" [fixedInViewport]="true" [fixedTopGap]="0" [fixedBottomGap]="0"
-               #mgmt position="end">
-    <mat-nav-list align="center">
-      <mat-list-item>
-        <button mat-raised-button color="warn" (click)="DeleteCurrentUrl()">
-          Remove server
-        </button>
-      </mat-list-item>
-      <div *ngIf="filterService.applicationFiltered">
-        <hr>
-        <mat-list-item color="primary" *ngFor="let app of filterService.applicationFiltered | keyvalue">
-          <mat-checkbox color="primary" [checked]="app.value" (click)="filterService.toggle(app.key)">
-            <p>{{ app.key.name }}</p></mat-checkbox>
-        </mat-list-item>
-      </div>
-    </mat-nav-list>
+  <mat-sidenav #mgmt mode="over" class="drawer" position="end" [fixedInViewport]="true">
+    <h2>Settings</h2>
+    <div class="settings-list">
+      <button mat-stroked-button (click)="themeService.toggle()"><mat-icon>{{themeService.isDark() ? 'light_mode' : 'dark_mode'}}</mat-icon> {{themeService.isDark() ? 'Light mode' : 'Dark mode'}}</button>
+      <button mat-stroked-button routerLink="/add" (click)="mgmt.close()">Add server</button>
+      <button mat-stroked-button *ngIf="currentURL && currentURL !== 'Gotify - All'" color="warn" (click)="DeleteCurrentUrl()">Remove server</button>
+      <h3 *ngIf="filterService.applicationFiltered.size">Applications</h3>
+      <mat-checkbox *ngFor="let app of filterService.applicationFiltered | keyvalue" color="primary" [checked]="app.value" (click)="filterService.toggle(app.key)">{{app.key.name}}</mat-checkbox>
+    </div>
   </mat-sidenav>
-
   <mat-sidenav-content>
-    <ng-scrollbar class="global-scrollbar" #scrollable>
-      <div class="grid-container">
-        <mat-toolbar class="header" color="primary">
-          <button mat-icon-button (click)="sidenav.toggle()">
-            <mat-icon>menu</mat-icon>
-          </button>
-          <h1 *ngIf="currentURL === ''; else currentURLSet" class="toolbar-title">Gotify</h1>
-          <ng-template #currentURLSet>
-            <h1 class="toolbar-title">{{ currentURL }}</h1>
-          </ng-template>
+    <ng-scrollbar #scrollable class="global-scrollbar">
+      <header class="header">
+        <div class="topbar">
+          <button mat-icon-button (click)="sidenav.toggle()" aria-label="Servers"><mat-icon>menu</mat-icon></button>
+          <img src="assets/logo-48.png" class="brand" alt="">
+          <h1 class="toolbar-title">Gotify</h1>
           <span class="toolbar-spacer"></span>
-          <button *ngIf="!isPoppedOut()" mat-icon-button
-                  (click)="popOut()"
-                  title="Open in a separate window">
-            <mat-icon>open_in_new</mat-icon>
-          </button>
-          <button mat-icon-button
-                  (click)="themeService.toggle()"
-                  title="Toggle dark mode">
-            <mat-icon>{{themeService.isDark() ? 'light_mode' : 'dark_mode'}}</mat-icon>
-          </button>
-          <button *ngIf="currentURL !== '' && currentURL !== 'Gotify - All'"
-                  mat-stroked-button
-                  (click)="mgmt.toggle()">
-            <mat-icon>settings</mat-icon>
-          </button>
-        </mat-toolbar>
-        <div class="content">
-          <router-outlet></router-outlet>
+          <button *ngIf="!isPoppedOut()" mat-icon-button (click)="popOut()" title="Open separate window" aria-label="Open separate window"><mat-icon>open_in_new</mat-icon></button>
+          <button mat-icon-button (click)="mgmt.toggle()" aria-label="Settings"><mat-icon>settings</mat-icon></button>
         </div>
-      </div>
+        <div class="status-bar" *ngIf="sockets.status$ | async as status">
+          <span class="location">{{currentURL === 'Gotify - All' ? 'All servers' : (currentURL || 'Setup')}}</span>
+          <span class="status" [class.bad]="hasProblem(status)" [class.good]="!hasProblem(status) && statusLabel(status)==='Live'" role="status">{{statusLabel(status)}}</span>
+          <span class="count" *ngIf="unreadCount(status)">{{unreadCount(status)}} unread</span>
+          <button mat-icon-button (click)="sockets.refresh()" aria-label="Refresh notifications" title="Refresh notifications"><mat-icon>refresh</mat-icon></button>
+        </div>
+        <div *ngIf="sockets.status$ | async as status" class="permission-list">
+          <ng-container *ngFor="let entry of status | keyvalue">
+            <div class="permission-notice" *ngIf="entry.value.state === 'permission'">Permission needed for {{entry.key}} <button mat-stroked-button (click)="grantPermission(entry.key)">Grant access</button></div>
+          </ng-container>
+        </div>
+      </header>
+      <main class="content"><router-outlet></router-outlet></main>
     </ng-scrollbar>
-
   </mat-sidenav-content>
-
 </mat-sidenav-container>

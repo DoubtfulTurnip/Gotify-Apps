@@ -44,7 +44,7 @@ export class AppComponent implements OnInit, AfterViewInit {
     this.sockets.loadConnections().then(() => {
       // If there's only one server, just go there, otherwise view all
       if (this.sockets.getNumConnections() === 1) {
-        this.sockets.$.pipe(first()).subscribe((sock: GotifySocket) => {
+        this.sockets.initSocket().pipe(first()).subscribe((sock: GotifySocket) => {
           this.router.navigate([`/server/${this.encodeURL(sock.url)}`]);
         });
       } else if (this.sockets.getNumConnections() > 0) {
@@ -52,25 +52,10 @@ export class AppComponent implements OnInit, AfterViewInit {
       }
     });
 
-    // Whenever a connection is added/removed, we'll want to sync it with the background script
-    this.sockets.sockets.subscribe((gotifySockets: GotifySocket[]) => {
-      const connections = [];
-      for (const socket of gotifySockets) {
-        connections.push({
-          token: socket.GetToken(),
-          url: socket.GetURL(),
-        });
-      }
-      chrome.storage.local.set({connections});
-    });
-
-    // We'll tell the background script that the popup is open
-    chrome.runtime.connect();
-
     // Getting what the header will be
     this.router.events.pipe(filter((event) => event instanceof ActivationEnd))
       .subscribe((e: ActivationEnd) => {
-        if (e.snapshot.routeConfig.path.indexOf("server") === 0) {
+        if ((e.snapshot.routeConfig?.path || "").indexOf("server") === 0) {
           this.currentURL = e.snapshot.params.url ? decodeURIComponent(e.snapshot.params.url) : "Gotify - All";
         } else {
           this.currentURL = "";
@@ -78,6 +63,26 @@ export class AppComponent implements OnInit, AfterViewInit {
       });
   }
 
+  private relevant(status: Record<string, {state: string; unread: number[]}>) {
+    return this.currentURL && this.currentURL !== "Gotify - All" ? (status[this.currentURL] ? [status[this.currentURL]] : []) : Object.values(status);
+  }
+  public statusLabel(status: Record<string, {state: string; unread: number[]}>): string {
+    const entries = this.relevant(status);
+    if (!entries.length) return "Not connected";
+    for (const [state, label] of [["permission", "Permission needed"], ["auth", "Sign-in required"], ["offline", "Offline"], ["backlog", "Catching up"], ["connecting", "Connecting"], ["polling", "Periodic checks"]]) {
+      if (entries.some(e => e.state === state)) return label;
+    }
+    return "Live";
+  }
+  public hasProblem(status: Record<string, {state: string; unread: number[]}>): boolean {
+    return this.relevant(status).some(e => ["permission", "auth", "offline", "backlog"].includes(e.state));
+  }
+  public unreadCount(status: Record<string, {state: string; unread: number[]}>): number {
+    return this.relevant(status).reduce((n, entry) => n + entry.unread.length, 0);
+  }
+  public async grantPermission(url: string): Promise<void> {
+    if (!await this.sockets.requestPermission(url)) this.alert.info("Access was not granted. The saved connection is unchanged.");
+  }
   public ngAfterViewInit() {
     this.sidenavService.setSidenav(this.sidenav);
     this.sidenavService.setSidenav(this.mgmtNav, "mgmt");
@@ -106,11 +111,11 @@ export class AppComponent implements OnInit, AfterViewInit {
       title: "Remove server",
       message: `Remove ${this.currentURL} from this extension? You'll need to add it again to reconnect.`,
       confirmLabel: "Remove",
-    }).subscribe((confirmed) => {
+    }).subscribe(async (confirmed) => {
       if (!confirmed) {
         return;
       }
-      this.sockets.close(this.currentURL);
+      if (!await this.sockets.close(this.currentURL)) { this.alert.error(new Error("Removal failed"), "Unable to remove server"); return; }
       if (this.sockets.getNumConnections() > 0) {
         this.router.navigate(["/server"]);
       } else {

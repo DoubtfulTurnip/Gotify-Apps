@@ -1,5 +1,5 @@
 import {Pipe, PipeTransform} from "@angular/core";
-import {DomSanitizer, SafeHtml} from "@angular/platform-browser";
+import {DomSanitizer} from "@angular/platform-browser";
 
 @Pipe({
   standalone: false,
@@ -27,7 +27,7 @@ export class MarkdownPipe implements PipeTransform {
   private canonicalHttpUrl(value: string): string | null {
     try {
       const parsed = new URL(this.decodeEscapedMarkdownValue(value));
-      return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname ? parsed.href : null;
+      return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname && !parsed.username && !parsed.password ? parsed.href : null;
     } catch (_) {
       return null;
     }
@@ -179,15 +179,15 @@ export class MarkdownPipe implements PipeTransform {
     return html;
   }
 
-  public transform(value: string, loadImages = false): SafeHtml {
+  public transform(value: string, loadImages = false): string {
     if (!value) {
       return "";
     }
     try {
       const html = this.parseBlockMarkdown(value, loadImages);
-      return this.sanitizer.bypassSecurityTrustHtml(html);
+      return html;
     } catch (error) {
-      console.error("Error parsing markdown:", error);
+      // Fall back to escaped plain text without logging the message.
       return this.escapeHtml(value);
     }
   }

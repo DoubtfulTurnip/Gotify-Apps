@@ -33,4 +33,11 @@ describe("Message.Model", () => {
     expect(message.extras).toEqual({});
     expect(message.isMarkdown()).toBeFalse();
   });
+  it("does not let an external message overwrite model methods", () => {
+    const message = new Message().deserialize({id: 12, message: 123, isMarkdown: false, setURL: "bad", extras: {}}).setURL("https://gotify.example");
+    expect(message.id).toBe(12);
+    expect(message.message).toBe("");
+    expect(message.isMarkdown()).toBeFalse();
+    expect(Message.safeHttpUrl("https://name:password@example.com")).toBeNull();
+  });
 });

@@ -24,6 +24,7 @@ export class FilterService {
         // For now, only doing filtering in single server view
         if (url !== "All") {
           const socket = this.sockets.getSocket(url);
+          if (!socket) { this.changed$.next(undefined); return; }
           this.gotifyAPI.GetApplications(socket.GetURL(), socket.GetToken()).subscribe((apps: Application[]) => {
             for (const app of apps) {
               this.applicationFiltered.set(app, true);

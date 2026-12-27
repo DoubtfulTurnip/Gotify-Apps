@@ -21,7 +21,7 @@ $app-dark-theme: mat.m2-define-dark-theme((color: (primary: $app-primary, accent
 
 :root {
   // App surfaces
-  --app-background: #fafafa;
+  --app-background: #f4f5fa;
   --surface-card: #ffffff;
 
   // Primary brand
@@ -62,11 +62,11 @@ $app-dark-theme: mat.m2-define-dark-theme((color: (primary: $app-primary, accent
 
 .dark-theme {
   // App surfaces
-  --app-background: #303030;
-  --surface-card: #424242;
+  --app-background: #17191f;
+  --surface-card: #22252d;
 
   // Primary brand (lighter for dark backgrounds)
-  --primary-color: #7986cb;
+  --primary-color: #a8b5ff;
   --primary-color-alpha-04: rgba(121, 134, 203, 0.06);
 
   // Text hierarchy (inverted)

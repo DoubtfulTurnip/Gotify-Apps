@@ -10,7 +10,13 @@ export class Application implements Deserializable{
   public url: string;
 
   public deserialize(input: any): this {
-    return Object.assign(this, input);
+    const source = input && typeof input === "object" ? input : {};
+    this.id = Number.isSafeInteger(source.id) ? source.id : 0;
+    this.name = typeof source.name === "string" ? source.name : "Application";
+    this.description = typeof source.description === "string" ? source.description : "";
+    this.image = typeof source.image === "string" ? source.image : "";
+    this.internal = source.internal === true;
+    return this;
   }
 
   public setURL(url: string): this {

@@ -1,143 +1,113 @@
+<div align="center">
+
+<img src="src/assets/logo-128.png" width="88" alt="Gotify Notifications logo">
+
 # Gotify Notifications
 
-A Firefox/LibreWolf browser extension for [Gotify](https://gotify.net/) with full Markdown rendering support and per-app icons.
+**A compact, dependable browser inbox for your self-hosted Gotify server.**
 
-Forked from [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext) with added Markdown support, per-app icons, and a modernized UI.
+[![Latest signed release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Ext?label=release)](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest)
+[![CI](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml)
+![Firefox and LibreWolf](https://img.shields.io/badge/browser-Firefox%20%7C%20LibreWolf-6b65b9)
+
+[Download latest signed XPI](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Ext/issues)
+
+</div>
+
+A streamlined browser extension for [Gotify](https://gotify.net/), with secure setup, reliable background recovery and a clean inbox. No additional server software required.
+
+| Compact inbox | Secure setup |
+| :---: | :---: |
+| <img src="docs/images/inbox.png" width="320" alt="Compact dark notification inbox with unread indicators and optional display settings"> | <img src="docs/images/setup.png" width="320" alt="First-run connection form with server address and masked client token"> |
+
+*Screenshots use synthetic messages and an example server.*
+
+## Contents
+
+- [Features](#features)
+- [Installation](#installation)
+- [Connect to your server](#connect-to-your-server)
+- [Instant notifications](#instant-notifications-server-administrators)
+- [Connection status and catch-up](#connection-status-and-catch-up)
+- [Markdown](#markdown)
+- [Building from source](#building-from-source)
+- [Contributing and security](#contributing-and-security)
+- [Credits](#credits)
 
 ## Features
 
-- **Per-app icons** - Message cards display the icon set for each Gotify application
-- **Markdown rendering** - Messages sent with `text/markdown` content type are rendered as rich HTML
-  - Headings, bold, italic, strikethrough
-  - Inline and block images (clickable to open full-size)
-  - Links (open in new tab)
-  - Code blocks with syntax highlighting classes
-  - Blockquotes, ordered/unordered lists
-  - Horizontal rules
-- **Modernized UI** - Updated card layout with cleaner typography and spacing
-- **Firefox / LibreWolf** - Signed and installable as an `.xpi` add-on
+- **Simple inbox**: newest messages first, app icons, unread counts and expandable details.
+- **Display options**: optional search and filters, priority emphasis, app grouping, additional quick actions and hidden previews; disabled by default.
+- **Reliable notifications**: automatically reconnects after losing the live stream and checks for missed messages in the background every minute while the browser is running. The badge and unread IDs survive restarts, without storing message content.
+- **Secure setup**: access is granted to the selected server, not every website. Separate message-access and real-time connection checks; exact, copyable server configuration where needed.
+- **Markdown and actions**: rich formatting, explicit remote-image loading, copy and safe HTTP(S) links. Deleting messages requires confirmation.
+- **Multiple servers**: independent status and unread counts; resizable pop-out window.
+
+
 
 ## Installation
 
-### 1. Install the extension
+1. Download the Mozilla-signed XPI from the [releases](../../releases) page.
+2. Open Firefox or LibreWolf, go to `about:addons`, and choose **Install Add-on From File**.
+3. Open Gotify Notifications from the toolbar.
 
-Download the latest `gotify-notifications-*.xpi` from the [Releases](../../releases) page.
+Keep extension signature verification enabled. For local development only, load the unpacked manifest temporarily through `about:debugging#/runtime/this-firefox`.
 
-Install it:
+## Connect to your server
 
-1. Go to `about:addons` (`Ctrl+Shift+A`)
-2. Click the gear icon > **Install Add-on From File...**
-3. Select the downloaded `.xpi`
+1. Enter your Gotify server address. HTTPS is recommended; insecure HTTP requires an explicit acknowledgement.
+2. Use a Gotify **client token** (preferred), or username and password to create one. Browser access is requested for the selected host. The extension saves the client token locally, not your password.
+3. Select **Test connection**. The extension checks authenticated message access and the real-time stream separately.
+4. Finish setup when both work. If only message access works, choose **Continue with periodic checks** or enable the real-time stream as described below.
 
-Alternatively, load it temporarily for testing:
+Existing connections are preserved on update. If your browser asks for server access again, use the extension's **Grant access** control. It does not need your token again.
 
-1. Navigate to `about:debugging#/runtime/this-firefox`
-2. Click **Load Temporary Add-on...**
-3. Select the `manifest.json` inside the `dist/gotify-ext` folder
+### Instant notifications (server administrators)
 
-### 2. Find your extension's internal UUID
+If your server requires origin configuration, open **Server connection settings (administrator)** in the wizard. It detects the extension's per-profile origin and generates exact entries for Gotify 2.x or 3.x. If the server version cannot be detected, select it manually.
 
-Firefox assigns each extension a unique internal UUID. You need this for the Gotify server configuration.
+Merge the generated entries into your existing Gotify configuration, retaining other allowed origins, HTTP methods and headers. Restart Gotify and test again. Gotify 2.x uses YAML configuration; Gotify 3.x uses environment variables. See [Gotify's configuration reference](https://gotify.net/docs/config).
 
-1. Go to `about:debugging#/runtime/this-firefox`
-2. Find **Gotify Notifications** in the extensions list
-3. Copy the **Internal UUID** (e.g. `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
+Do not allow all web origins or use a wildcard to solve a connection failure. A browser extension's stable add-on ID is different from its per-profile internal origin. The generated configuration is specific to this installation.
 
-### 3. Configure your Gotify server
+The extension uses token-authenticated requests, rejects unexpected HTTP redirects and does not send session cookies. Gotify's WebSocket protocol requires a client token in the stream URL; keep the connection encrypted with HTTPS/WSS and avoid logging sensitive query strings.
 
-The extension needs CORS and WebSocket origin permissions on your Gotify server.
+## Connection status and catch-up
 
-**Docker Compose (environment variables):**
+- **Live**: connected to the real-time stream.
+- **Periodic checks**: authenticated message checks are working, but a live connection is absent or explicitly disabled.
+- **Catching up**: more pages of missed messages are being recovered.
+- **Offline / Sign-in required / Permission needed**: action or reconnection is required. Existing messages and unread state aren't silently cleared.
 
-```yaml
-environment:
-  GOTIFY_SERVER_CORS_ALLOWORIGINS: "- \"moz-extension://<your-extension-uuid>\""
-  GOTIFY_SERVER_CORS_ALLOWHEADERS: "- \"Authorization\"\n- \"content-type\""
-  GOTIFY_SERVER_CORS_ALLOWMETHODS: "- \"GET\"\n- \"POST\"\n- \"OPTIONS\"\n- \"DELETE\""
-  GOTIFY_SERVER_STREAM_ALLOWEDORIGINS: "- \"<your-extension-uuid>\""
-```
+When a live stream drops, the extension retries with increasing delays (capped at one minute) and uses the same authenticated REST checks to reconcile missed message IDs. Catch-up continues over multiple bounded batches. When the browser is closed, it cannot receive notifications; it catches up after the next startup. An existing server's first successful synchronisation establishes a baseline rather than marking all historical messages unread.
 
-Replace `<your-extension-uuid>` with the Internal UUID from step 2.
+Opening the inbox alone does not clear the badge. Expand or explicitly mark messages read; unread counts are local to this browser profile. The extension cannot recover messages already deleted by the server.
 
-> **Note:** `CORS_ALLOWORIGINS` requires the full origin string including the `moz-extension://` prefix. `STREAM_ALLOWEDORIGINS` only needs the UUID portion (Gotify matches against the hostname part of the origin).
+## Markdown
 
-**config.yml (alternative):**
+Send messages with the Gotify extra `client::display.contentType` set to `text/markdown`. Markdown, code, links and the Gotify notification image extras are supported. Remote message images are loaded only when requested, protecting against unnecessary external requests.
 
-```yaml
-server:
-  cors:
-    alloworigins:
-      - "moz-extension://<your-extension-uuid>"
-    allowmethods:
-      - "GET"
-      - "POST"
-      - "OPTIONS"
-      - "DELETE"
-    allowheaders:
-      - "Authorization"
-      - "content-type"
-  stream:
-    allowedorigins:
-      - "<your-extension-uuid>"
-```
+## Building from source
 
-> **Important:** If you're running Gotify via Docker Compose with environment variables, those take precedence over `config.yml`. Make sure you're editing the right configuration source.
+Requires Node.js 22 or newer supported by the Angular version in the lockfile.
 
-### 4. Connect the extension
-
-Click the Gotify Notifications icon in your browser toolbar, enter your Gotify server URL and credentials, and you're set.
-
-## Sending Markdown Messages
-
-To have messages render as Markdown, set the `contentType` extra to `text/markdown` when pushing messages.
-
-Via the Gotify REST API:
-
-```bash
-curl -X POST "https://gotify.example.com/message?token=YOUR_APP_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "title": "Test",
-    "message": "**Bold text** and an image:\n\n![photo](https://example.com/image.jpg)",
-    "extras": {
-      "client::display": {
-        "contentType": "text/markdown"
-      }
-    }
-  }'
-```
-
-## Building from Source
-
-See [BUILD.md](BUILD.md) for full build instructions.
-
-### Quick start
-
-```bash
-npm install
+```sh
+npm ci
+npm test -- --watch=false --browsers=ChromeHeadless
 npm run build:xpi
 ```
 
-Requires Node.js 22. The `.npmrc` in this repo handles the OpenSSL compatibility flag automatically.
+Local builds are unsigned. The existing Mozilla submission workflow produces the signed release after review; do not disable browser signature verification.
 
-### Development
+See [BUILD.md](BUILD.md) for more details.
 
-Start the local Gotify dev server:
+## Contributing and security
 
-```bash
-cd gotify_dev && docker-compose up
-```
-
-Then run:
-
-```bash
-npm start
-```
-
-Load the extension temporarily from `about:debugging` pointing to `dist/gotify-ext/manifest.json`. The dev Gotify server runs at `http://localhost:8000` with username `admin` and password `admin`.
+- Use the [issue tracker](https://github.com/DoubtfulTurnip/Gotify-Ext/issues) for reproducible bugs and feature requests. Include the extension and server versions, browser, and redacted error details.
+- Run the test suite and build before opening a pull request. Never include real client tokens, URLs, notification content or browser profiles in test fixtures or issue reports.
+- For suspected security issues, use GitHub's [private vulnerability reporting](https://github.com/DoubtfulTurnip/Gotify-Ext/security) where available; do not post sensitive details publicly.
+- The extension's browser permission prompt is scoped to the selected server. It does not request unrestricted server-side CORS or transmit credentials to unrelated hosts.
 
 ## Credits
 
-- Original extension: [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext)
-- Logo: [gotify/logo](https://github.com/gotify/logo)
-- Gotify docs: [gotify.net/docs/config](https://gotify.net/docs/config)
+Forked from [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext). Logo from [gotify/logo](https://github.com/gotify/logo). This project is an unofficial Gotify client; it is not affiliated with the Gotify project. See the upstream attribution and repository files for licensing information.
