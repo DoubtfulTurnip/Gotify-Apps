@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   prepare:
+    timeout-minutes: 5
     if: github.repository == 'DoubtfulTurnip/Gotify-Ext'
     runs-on: ubuntu-latest
     outputs:
@@ -53,6 +54,7 @@ jobs:
           fi
 
   submit:
+    timeout-minutes: 20
     needs: prepare
     if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-latest
@@ -80,8 +82,23 @@ jobs:
       - name: Audit (high severity)
         run: npm run audit --if-present
 
-      - name: Build extension and package XPI
-        run: npm run build:xpi
+      - name: Compile candidate UI
+        run: npm run build:prod
+
+      - name: Check rendered Firefox and Chromium layouts before packaging
+        run: bash e2e/verify-layout.sh
+
+      - name: Save synthetic browser screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-browser-layout-screenshots
+          path: artifacts/layout/*.png
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Package verified XPI
+        run: node build-xpi.js
 
       - name: Install web-ext
         run: npm install --no-save web-ext@8

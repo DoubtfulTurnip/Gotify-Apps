@@ -1,6 +1,6 @@
 <mat-sidenav-container>
   <mat-sidenav #sidenav mode="over" class="drawer" [fixedInViewport]="true">
-    <h2>Servers</h2>
+    <div class="drawer-heading"><h2>Servers</h2><button mat-icon-button type="button" aria-label="Close servers" (click)="sidenav.close()"><mat-icon>close</mat-icon></button></div>
     <mat-nav-list>
       <mat-list-item routerLink="/add" (click)="sidenav.close()">Add server</mat-list-item>
       <mat-list-item routerLink="/server" (click)="sidenav.close()">All servers</mat-list-item>
@@ -10,17 +10,16 @@
     </mat-nav-list>
   </mat-sidenav>
   <mat-sidenav #mgmt mode="over" class="drawer" position="end" [fixedInViewport]="true">
-    <h2>Settings</h2>
+    <div class="drawer-heading"><h2>Settings</h2><button mat-icon-button type="button" aria-label="Close settings" (click)="mgmt.close()"><mat-icon>close</mat-icon></button></div>
     <div class="settings-list">
       <button mat-stroked-button (click)="themeService.toggle()"><mat-icon>{{themeService.isDark() ? 'light_mode' : 'dark_mode'}}</mat-icon> {{themeService.isDark() ? 'Light mode' : 'Dark mode'}}</button>
       <button mat-stroked-button routerLink="/add" (click)="mgmt.close()">Add server</button>
       <button mat-stroked-button *ngIf="currentURL && currentURL !== 'Gotify - All'" color="warn" (click)="DeleteCurrentUrl()">Remove server</button>
       <h3 *ngIf="filterService.applicationFiltered.size">Applications</h3>
-      <mat-checkbox *ngFor="let app of filterService.applicationFiltered | keyvalue" color="primary" [checked]="app.value" (click)="filterService.toggle(app.key)">{{app.key.name}}</mat-checkbox>
+      <mat-checkbox *ngFor="let app of filterService.applicationFiltered | keyvalue" color="primary" [checked]="app.value" (click)="filterService.toggle(app.key)"><span class="application-name">{{app.key.name}}</span></mat-checkbox>
     </div>
   </mat-sidenav>
-  <mat-sidenav-content>
-    <ng-scrollbar #scrollable class="global-scrollbar">
+  <mat-sidenav-content #scrollable class="global-scrollbar">
       <header class="header">
         <div class="topbar">
           <button mat-icon-button (click)="sidenav.toggle()" aria-label="Servers"><mat-icon>menu</mat-icon></button>
@@ -30,12 +29,14 @@
           <button *ngIf="!isPoppedOut()" mat-icon-button (click)="popOut()" title="Open separate window" aria-label="Open separate window"><mat-icon>open_in_new</mat-icon></button>
           <button mat-icon-button (click)="mgmt.toggle()" aria-label="Settings"><mat-icon>settings</mat-icon></button>
         </div>
-        <div class="status-bar" *ngIf="sockets.status$ | async as status">
-          <span class="location">{{currentURL === 'Gotify - All' ? 'All servers' : (currentURL || 'Setup')}}</span>
+        <ng-container *ngIf="sockets.status$ | async as status">
+        <div class="status-bar" *ngIf="currentURL">
+          <span class="location" [title]="currentURL">{{currentURL === 'Gotify - All' ? 'All servers' : (currentURL || 'Setup')}}</span>
           <span class="status" [class.bad]="hasProblem(status)" [class.good]="!hasProblem(status) && statusLabel(status)==='Live'" role="status">{{statusLabel(status)}}</span>
           <span class="count" *ngIf="unreadCount(status)">{{unreadCount(status)}} unread</span>
           <button mat-icon-button (click)="sockets.refresh()" aria-label="Refresh notifications" title="Refresh notifications"><mat-icon>refresh</mat-icon></button>
         </div>
+        </ng-container>
         <div *ngIf="sockets.status$ | async as status" class="permission-list">
           <ng-container *ngFor="let entry of status | keyvalue">
             <div class="permission-notice" *ngIf="entry.value.state === 'permission'">Permission needed for {{entry.key}} <button mat-stroked-button (click)="grantPermission(entry.key)">Grant access</button></div>
@@ -43,6 +44,5 @@
         </div>
       </header>
       <main class="content"><router-outlet></router-outlet></main>
-    </ng-scrollbar>
   </mat-sidenav-content>
 </mat-sidenav-container>

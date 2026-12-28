@@ -1,0 +1,5 @@
+# Build-time only, pinned; no library is shipped with the extension.
+playwright==1.66.1
+greenlet==3.5.6
+pyee==16.1.2
+typing_extensions==4.16.0

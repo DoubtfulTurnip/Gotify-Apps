@@ -29,4 +29,15 @@ jobs:
       - run: npm ci
       - run: npm test -- --watch=false --browsers=ChromeHeadless
       - run: npm run audit
-      - run: npm run build:xpi
+      - run: npm run build:prod
+      - name: Check rendered Firefox and Chromium layouts
+        run: bash e2e/verify-layout.sh
+      - name: Save synthetic browser screenshots
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: browser-layout-screenshots
+          path: artifacts/layout/*.png
+          retention-days: 7
+          if-no-files-found: ignore
+      - run: node build-xpi.js

@@ -49,3 +49,8 @@ Thumbs.db
 gotify_dev/gotify
 gotify-ext-src.zip
 deploy.fish
+
+# Synthetic browser regression artifacts
+/artifacts/
+/.visual-venv/
+/e2e/__pycache__/
