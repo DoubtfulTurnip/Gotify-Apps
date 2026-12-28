@@ -1,5 +1,5 @@
 :host { display:block; width:100%; min-width:0; }
-.setup { width:min(100% - 32px, 480px); margin: 0 auto 20px; color:var(--text-primary); }
+.setup { width:min(100%, 480px); margin: 0 auto 20px; color:var(--text-primary); overflow-wrap:anywhere; }
 .setup-heading { margin:8px 0 18px; }
 .eyebrow { font-size: 10px; font-weight:700; letter-spacing:.13em; color:var(--primary-color); }
 h2 { margin:6px 0; color:var(--text-emphasis); font-weight:650; font-size:22px; }

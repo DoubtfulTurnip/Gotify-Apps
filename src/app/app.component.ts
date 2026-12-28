@@ -1,7 +1,6 @@
-import {AfterViewInit, Component, OnInit, ViewChild} from "@angular/core";
+import {AfterViewInit, Component, ElementRef, OnInit, ViewChild} from "@angular/core";
 import {MatSidenav} from "@angular/material/sidenav";
 import {ActivationEnd, Router} from "@angular/router";
-import {NgScrollbar} from "ngx-scrollbar";
 import {filter, first} from "rxjs/operators";
 import {environment} from "../environments/environment";
 import {GotifySocket} from "./classes/gotify-socket";
@@ -22,9 +21,10 @@ import {ThemeService} from "./services/theme.service";
 export class AppComponent implements OnInit, AfterViewInit {
   public title = "gotify-ext";
   public currentURL = "";
+  private readonly poppedOut = new URLSearchParams(window.location.search).has("popout");
   @ViewChild("sidenav") public sidenav: MatSidenav;
   @ViewChild("mgmt") public mgmtNav: MatSidenav;
-  @ViewChild("scrollable") public scrollable: NgScrollbar;
+  @ViewChild("scrollable", {read: ElementRef}) public scrollable: ElementRef<HTMLElement>;
 
   constructor(public sockets: SocketService, private sidenavService: SidenavService, private router: Router,
               public filterService: FilterService, private alert: AlertService, private scroll: ScrollService,
@@ -36,9 +36,8 @@ export class AppComponent implements OnInit, AfterViewInit {
       this.alert.info("dev mode");
     }
     if (this.isPoppedOut()) {
-      // The popup's fixed 800x500 sizing (see styles.scss) makes sense for the
-      // browser toolbar bubble, but a pop-out window is a real, user-resizable
-      // window - let it use the space it's given instead of staying pinned.
+      // The toolbar uses a compact preferred size; the detached window uses
+      // its actual viewport, including when the user resizes it.
       document.body.classList.add("popped-out");
     }
     this.sockets.loadConnections().then(() => {
@@ -86,18 +85,18 @@ export class AppComponent implements OnInit, AfterViewInit {
   public ngAfterViewInit() {
     this.sidenavService.setSidenav(this.sidenav);
     this.sidenavService.setSidenav(this.mgmtNav, "mgmt");
-    this.scroll.setScrollBarRef(this.scrollable);
+    this.scroll.setScrollBarRef(this.scrollable.nativeElement);
   }
 
   /** True when this instance is already a popped-out window, so we don't offer to pop out again. */
   public isPoppedOut(): boolean {
-    return new URLSearchParams(window.location.search).has("popout");
+    return this.poppedOut;
   }
 
   /** Open the extension UI in its own persistent window, like Bitwarden's pop-out. */
   public popOut(): void {
     const url = chrome.runtime.getURL("index.html?popout=1");
-    chrome.windows.create({url, type: "popup", width: 820, height: 560}, () => {
+    chrome.windows.create({url, type: "popup", width: 680, height: 640}, () => {
       window.close();
     });
   }

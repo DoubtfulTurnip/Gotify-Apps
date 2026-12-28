@@ -18,7 +18,6 @@ import {MatSelectModule} from "@angular/material/select";
 import {MatSidenavModule} from "@angular/material/sidenav";
 import {MatToolbarModule} from "@angular/material/toolbar";
 import {BrowserAnimationsModule} from "@angular/platform-browser/animations";
-import {NgScrollbarModule, provideScrollbarOptions, provideScrollbarPolyfill} from "ngx-scrollbar";
 import {ToastrModule} from "ngx-toastr";
 import {AppComponent} from "./app.component";
 import {AddViewComponent} from "./components/add-view/add-view.component";
@@ -59,7 +58,6 @@ import {MarkdownPipe} from "./pipes/markdown.pipe";
     FormsModule,
     MatCardModule,
     MatGridListModule,
-    NgScrollbarModule,
     ToastrModule.forRoot({
       countDuplicates: true,
       maxOpened: 5,
@@ -72,14 +70,7 @@ import {MarkdownPipe} from "./pipes/markdown.pipe";
     MatDialogModule,
     OverlayModule,
   ],
-  providers: [
-    provideScrollbarOptions({
-      appearance: "compact",
-      visibility: "hover",
-    }),
-    // See src/assets/scroll-timeline-polyfill.js for why this points locally.
-    provideScrollbarPolyfill("assets/scroll-timeline-polyfill.js"),
-  ],
+  providers: [],
 })
 export class AppModule {
 }

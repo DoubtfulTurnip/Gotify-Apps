@@ -1,5 +1,4 @@
 import {Injectable} from "@angular/core";
-import {NgScrollbar} from "ngx-scrollbar";
 import {BackToTopService} from "./back-to-top.service";
 
 @Injectable({
@@ -7,15 +6,15 @@ import {BackToTopService} from "./back-to-top.service";
 })
 export class ScrollService {
   private static readonly BACK_TO_TOP_THRESHOLD = 200;
-  private scrollbarRef: NgScrollbar;
+  private scrollbarRef?: HTMLElement;
 
   constructor(private backToTop: BackToTopService) {
   }
 
-  public setScrollBarRef(ref: NgScrollbar) {
+  public setScrollBarRef(ref: HTMLElement) {
     this.scrollbarRef = ref;
-    this.scrollbarRef.nativeElement.addEventListener("scroll", () => {
-      if (this.scrollbarRef.nativeElement.scrollTop > ScrollService.BACK_TO_TOP_THRESHOLD) {
+    ref.addEventListener("scroll", () => {
+      if (ref.scrollTop > ScrollService.BACK_TO_TOP_THRESHOLD) {
         this.backToTop.show();
       } else {
         this.backToTop.hide();
@@ -24,10 +23,10 @@ export class ScrollService {
   }
 
   public scrollToBottom() {
-    this.scrollbarRef.scrollTo({bottom: 0});
+    if (this.scrollbarRef) this.scrollbarRef.scrollTo({top: this.scrollbarRef.scrollHeight});
   }
 
   public scrollToTop() {
-    this.scrollbarRef.scrollTo({top: 0});
+    this.scrollbarRef?.scrollTo({top: 0});
   }
 }
