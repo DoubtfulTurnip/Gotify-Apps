@@ -15,15 +15,27 @@
 .status.bad { color:#a4430f; background:#fff0d9; }
 .count { color:var(--primary-color); white-space:nowrap; font-weight:650; }
 .drawer { width:min(290px,85vw); padding:16px; background:var(--surface-card); color:var(--text-primary); }
-.drawer-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
+.drawer-heading { position:sticky; top:0; z-index:2; background:var(--surface-card); display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; }
 .drawer h2 { font-size:18px; margin:0; }
 .drawer-heading button { flex:none; }
 .application-name { display:block; min-width:0; overflow-wrap:anywhere; }
 .drawer ::ng-deep .mdc-form-field { width:100%; min-width:0; }
 .drawer ::ng-deep .mdc-label { min-width:0; }
 .drawer h3 { font-size:13px; }
-.settings-list { display:flex; flex-direction:column; gap:12px; }
+.settings-list { display:flex; flex-direction:column; gap:6px; }
 .permission-notice { font-size:12px; padding:8px 12px; overflow-wrap:anywhere; background:#fff0d9; color:#753b00; }
 .permission-notice button { display:block; margin-top:6px; }
 .global-scrollbar { width:100%; height:100%; min-width:0; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; scrollbar-color:var(--scrollbar-thumb) transparent; }
 :host ::ng-deep .mat-drawer-backdrop.mat-drawer-shown { background:rgba(0,0,0,.52); }
+
+.settings-section-title { color:var(--text-secondary-strong); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; margin:9px 0 0; padding-top:12px; border-top:1px solid var(--divider-color); }
+.settings-section-title:first-child { padding-top:0; border:0; margin:0; }
+.settings-list mat-checkbox { display:block; min-width:0; }
+.settings-list ::ng-deep .mdc-label { white-space:normal; line-height:1.35; }
+.settings-help { margin:0 0 4px 4px; font-size:12px; line-height:1.45; color:var(--text-secondary-strong); }
+.settings-list > button { min-height:36px; }
+
+/* Figma-inspired full-width settings on compact toolbars; wide windows retain a drawer. */
+.settings-drawer { width:min(350px,100vw); }
+@media (max-width:480px) { .settings-drawer { width:100vw; max-width:100vw; } }
+.settings-list mat-checkbox { background:var(--app-background); border-radius:8px; padding:0 5px; }

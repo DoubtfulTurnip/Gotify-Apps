@@ -1,6 +1,6 @@
 <section class="inbox" aria-label="Notifications">
   <div class="inbox-heading">
-    <h2>Inbox</h2><button type="button" mat-button (click)="markVisibleRead()">Mark shown as read</button>
+    <h2>Inbox</h2><button type="button" mat-stroked-button [disabled]="!hasUnreadShown()" (click)="markVisibleRead()">Mark shown as read</button>
   </div>
   <div *ngIf="display.filters" class="filter-bar" aria-label="Inbox filter">
     <button type="button" [attr.aria-pressed]="inboxFilter === 'all'" (click)="inboxFilter='all'">All</button>
@@ -11,14 +11,8 @@
 
   </div>
   <details class="more-options">
-    <summary>Display options</summary>
+    <summary>Inbox actions</summary>
     <div class="options-grid">
-      <p class="display-help">Optional enhancements are off by default. Your choices are saved in this browser.</p>
-      <label><span>Search and filters</span><input type="checkbox" [(ngModel)]="display.filters" (ngModelChange)="saveDisplayOptions()"></label>
-      <label><span>Priority emphasis</span><input type="checkbox" [(ngModel)]="display.priority" (ngModelChange)="saveDisplayOptions()"></label>
-      <label><span>Group by application</span><input type="checkbox" [(ngModel)]="display.grouping" (ngModelChange)="saveDisplayOptions()"></label>
-      <label><span>Show quick actions when expanded</span><input type="checkbox" [(ngModel)]="display.quickActions" (ngModelChange)="saveDisplayOptions()"></label>
-      <label><span>Hide message titles and previews</span><input type="checkbox" [(ngModel)]="display.privatePreviews" (ngModelChange)="saveDisplayOptions()"></label>
       <ng-container *ngIf="display.filters">
         <label>Sort <select [(ngModel)]="sortMode"><option value="date">Newest first</option><option value="priority">Priority first</option></select></label>
         <label>Priority <select [(ngModel)]="urgencyFilter"><option value="all">Any</option><option value="urgent">Urgent only</option><option value="high">High only</option><option value="normal">Normal only</option></select></label>
@@ -27,8 +21,15 @@
     </div>
   </details>
   <mat-progress-bar *ngIf="numLoading > 0" mode="indeterminate"></mat-progress-bar>
-  <div *ngIf="sortedMessages().length === 0 && numLoading === 0" class="empty-state">
-    <mat-icon class="empty-icon">notifications_none</mat-icon><h2>No messages to show</h2><p>New alerts will appear here.</p>
+  <div *ngIf="loadFailed" class="load-error" role="status">
+    <span><mat-icon>warning_amber</mat-icon> Could not load some messages.</span>
+    <button type="button" mat-stroked-button (click)="LoadMore()">Try again</button>
+  </div>
+  <div *ngIf="sortedMessages().length === 0 && numLoading === 0 && !loadFailed" class="empty-state">
+    <mat-icon class="empty-icon">{{hasActiveFilters() ? 'search_off' : 'notifications_none'}}</mat-icon>
+    <h2>{{hasActiveFilters() ? 'No matching messages' : 'No messages yet'}}</h2>
+    <p>{{hasActiveFilters() ? 'Try changing your search or filters.' : 'New alerts will appear here.'}}</p>
+    <button *ngIf="hasActiveFilters()" type="button" mat-stroked-button (click)="resetFilters()">Reset filters</button>
   </div>
   <ng-container *ngFor="let group of groups(); trackBy: trackGroup">
     <button *ngIf="groupByApp" class="group-title" type="button" (click)="toggleGroup(group.key)" [attr.aria-expanded]="!collapsedGroups.has(group.key)">{{group.label}} <span>{{group.entries.length}}</span><mat-icon>{{collapsedGroups.has(group.key) ? 'expand_more' : 'expand_less'}}</mat-icon></button>
@@ -40,6 +41,7 @@
           <span class="message-info"><span class="meta-line"><span>{{appName(message)}}</span><span class="time" [title]="message.date">{{message.date | dateAgo}}</span></span>
             <span class="msg-title">{{hidePreviews && !isExpanded(message) ? 'Notification' : (message.title || 'Notification')}}</span>
             <span class="preview" *ngIf="!isExpanded(message)">{{preview(message)}}</span>
+            <span *ngIf="hasRemoteMedia(message) && !hidePreviews && !isExpanded(message)" class="media-hint"><mat-icon aria-hidden="true">image</mat-icon> Image</span>
             <span class="source" *ngIf="url === 'All'">{{message.url}}</span>
           </span>
           <span class="message-right"><span *ngIf="isUnread(message)" class="unread-dot">Unread</span><span *ngIf="display.priority &amp;&amp; priorityTier(message.priority)!=='normal'" class="priority-badge" [class.priority-high]="priorityTier(message.priority)==='high'" [class.priority-urgent]="priorityTier(message.priority)==='urgent'">{{priorityLabel(message.priority)}}</span><mat-icon>{{isExpanded(message)?'expand_less':'expand_more'}}</mat-icon></span>
@@ -47,7 +49,10 @@
         <div *ngIf="isExpanded(message)" class="message-detail">
           <div *ngIf="message.isMarkdown(); else plainMessage" class="msg-content" [innerHTML]="message.message | markdown:mediaLoaded(message)"></div>
           <ng-template #plainMessage><div class="msg-content plain-message">{{message.message}}</div></ng-template>
-          <button *ngIf="hasRemoteMedia(message) && !mediaLoaded(message)" type="button" mat-stroked-button (click)="loadMedia(message)">Load remote images</button>
+          <div *ngIf="hasRemoteMedia(message) && !mediaLoaded(message)" class="image-consent">
+            <span>Images are hidden for privacy.</span>
+            <button type="button" mat-stroked-button (click)="loadMedia(message)"><mat-icon>image</mat-icon> Load images</button>
+          </div>
           <ng-container *ngIf="mediaLoaded(message) && !hasInlineImage(message)"><a *ngIf="message.bigImageUrl() as img" [href]="img" target="_blank" rel="noopener noreferrer"><img [src]="img" class="big-image" alt="Message image" loading="lazy" referrerpolicy="no-referrer"></a></ng-container>
           <div *ngIf="display.quickActions; else tuckedActions" class="message-actions"><ng-container *ngTemplateOutlet="actionButtons"></ng-container></div>
           <ng-template #tuckedActions><details class="message-action-menu"><summary>Message actions</summary><div class="message-actions"><ng-container *ngTemplateOutlet="actionButtons"></ng-container></div></details></ng-template>

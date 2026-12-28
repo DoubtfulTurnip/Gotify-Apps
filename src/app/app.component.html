@@ -9,10 +9,23 @@
       </div>
     </mat-nav-list>
   </mat-sidenav>
-  <mat-sidenav #mgmt mode="over" class="drawer" position="end" [fixedInViewport]="true">
+  <mat-sidenav #mgmt mode="over" class="drawer settings-drawer" position="end" [fixedInViewport]="true">
     <div class="drawer-heading"><h2>Settings</h2><button mat-icon-button type="button" aria-label="Close settings" (click)="mgmt.close()"><mat-icon>close</mat-icon></button></div>
     <div class="settings-list">
+      <h3 class="settings-section-title">Appearance</h3>
       <button mat-stroked-button (click)="themeService.toggle()"><mat-icon>{{themeService.isDark() ? 'light_mode' : 'dark_mode'}}</mat-icon> {{themeService.isDark() ? 'Light mode' : 'Dark mode'}}</button>
+      <ng-container *ngIf="preferences.changes$ | async as display">
+        <h3 class="settings-section-title">Privacy and images</h3>
+        <mat-checkbox color="primary" [checked]="display.privatePreviews" (change)="preferences.update('privatePreviews', $event.checked)">Hide message titles and previews</mat-checkbox>
+        <mat-checkbox color="primary" [checked]="display.autoImages" (change)="preferences.update('autoImages', $event.checked)" aria-describedby="remote-image-help">Load images automatically</mat-checkbox>
+        <p id="remote-image-help" class="settings-help">Loads images in opened messages, including from other sites. Image hosts may learn when you view them. Saved on this device only.</p>
+        <h3 class="settings-section-title">Inbox</h3>
+        <mat-checkbox color="primary" [checked]="display.filters" (change)="preferences.update('filters', $event.checked)">Search and filters</mat-checkbox>
+        <mat-checkbox color="primary" [checked]="display.priority" (change)="preferences.update('priority', $event.checked)">Priority emphasis</mat-checkbox>
+        <mat-checkbox color="primary" [checked]="display.grouping" (change)="preferences.update('grouping', $event.checked)">Group by application</mat-checkbox>
+        <mat-checkbox color="primary" [checked]="display.quickActions" (change)="preferences.update('quickActions', $event.checked)">Show quick actions</mat-checkbox>
+      </ng-container>
+      <h3 class="settings-section-title">Servers</h3>
       <button mat-stroked-button routerLink="/add" (click)="mgmt.close()">Add server</button>
       <button mat-stroked-button *ngIf="currentURL && currentURL !== 'Gotify - All'" color="warn" (click)="DeleteCurrentUrl()">Remove server</button>
       <h3 *ngIf="filterService.applicationFiltered.size">Applications</h3>

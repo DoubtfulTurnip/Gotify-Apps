@@ -26,7 +26,7 @@ describe("MessageViewComponent", () => {
 
   describe("message behavior", () => {
     function bareComponent(api: any = {}): MessageViewComponent {
-      return new MessageViewComponent({} as any, api, {} as any, {} as any, {} as any, {} as any, {} as any, {confirm: () => of(true)} as any);
+      return new MessageViewComponent({} as any, api, {} as any, {} as any, {} as any, {} as any, {} as any, {confirm: () => of(true)} as any, {} as any);
     }
 
     function message(id: number, priority: number, date: string): Message {
@@ -62,9 +62,9 @@ describe("MessageViewComponent", () => {
       const data = new Map<string,string>();
       const storage = {getItem: (key:string) => data.get(key) || null, setItem: (key:string, value:string) => {data.set(key,value);}};
       const defaults = loadDisplayOptions(storage);
-      expect(Object.values(defaults)).toEqual([false,false,false,false,false]);
-      persistDisplayOptions(storage, {...defaults, grouping:true, privatePreviews:true});
-      expect(loadDisplayOptions(storage)).toEqual({...defaults, grouping:true, privatePreviews:true});
+      expect(Object.values(defaults)).toEqual([false,false,false,false,false,false]);
+      persistDisplayOptions(storage, {...defaults, grouping:true, privatePreviews:true, autoImages:true});
+      expect(loadDisplayOptions(storage)).toEqual({...defaults, grouping:true, privatePreviews:true, autoImages:true});
     });
     it("filters unread/high and keeps same-ID messages separate by server", () => {
       const target = bareComponent();
@@ -107,5 +107,10 @@ describe("MessageViewComponent", () => {
       target.loadMedia(first);
       expect(target.mediaLoaded(first)).toBeTrue();
       expect(target.mediaLoaded(second)).toBeFalse();
+      (target as any).applyDisplayOptions({...target.display, autoImages:true});
+      expect(target.mediaLoaded(second)).toBeTrue();
+      (target as any).applyDisplayOptions({...target.display, autoImages:false});
+      expect(target.mediaLoaded(second)).toBeFalse();
+      expect(target.mediaLoaded(first)).toBeFalse();
     });
   });});

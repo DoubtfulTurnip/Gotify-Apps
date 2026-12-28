@@ -50,28 +50,26 @@ export class SocketService {
   private send(request:unknown):Promise<boolean>{
     return new Promise(resolve=>{
       if(!chrome.runtime.sendMessage){resolve(false);return;}
-      chrome.runtime.sendMessage(request,result=>resolve(!chrome.runtime.lastError&&result?.ok!==false));
+      chrome.runtime.sendMessage(request,result=>resolve(!chrome.runtime.lastError&&result?.ok===true));
     });
   }
   public async open(url:string,token:string,deliveryMode:DeliveryMode="live"):Promise<boolean>{
     const ok=await this.send({kind:"gotify-configure",connection:{url,token,deliveryMode}});
-    if(ok){
-      // Storage change usually arrives first; synchronise once more so a
-      // wizard can navigate after awaiting the confirmed background write.
-      await this.reload();
-    }
-    return ok;
+    if (!ok || !await this.reload()) return false;
+    const saved = this.socketsMap.get(url);
+    return !!saved && saved.GetToken() === token && saved.deliveryMode === deliveryMode;
   }
   public async close(url:string):Promise<boolean>{
     const ok=await this.send({kind:"gotify-remove",url});
-    if(ok)await this.reload();
-    return ok;
+    return ok && await this.reload() && !this.socketsMap.has(url);
   }
   private reload():Promise<boolean>{
     return new Promise(resolve=>chrome.storage.local.get(["connections","deliveryStatus"],res=>{
-      this.applyConnections(res?.connections);
-      this.statusSubject.next((res?.deliveryStatus||{}) as DeliveryStatusMap);
-      resolve(!chrome.runtime.lastError);
+      // A failed storage query must not wipe the list visible in the UI.
+      if (chrome.runtime.lastError || !res) { resolve(false); return; }
+      this.applyConnections(res.connections);
+      this.statusSubject.next((res.deliveryStatus||{}) as DeliveryStatusMap);
+      resolve(true);
     }));
   }
   public loadConnections(){

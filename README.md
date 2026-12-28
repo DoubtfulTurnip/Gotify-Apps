@@ -16,9 +16,9 @@
 
 A streamlined browser extension for [Gotify](https://gotify.net/), with secure setup, reliable background recovery and a clean inbox. No additional server software required.
 
-| Compact inbox | Secure setup |
-| :---: | :---: |
-| <img src="docs/images/inbox.png" width="320" alt="Compact dark notification inbox with unread indicators and optional display settings"> | <img src="docs/images/setup.png" width="320" alt="First-run connection form with server address and masked client token"> |
+| Compact inbox | Image and privacy settings | Secure setup |
+| :---: | :---: | :---: |
+| <img src="docs/images/inbox.png" width="320" alt="Compact dark notification inbox with unread indicators"> | <img src="docs/images/settings.png" width="320" alt="Device-local automatic image loading in settings"> | <img src="docs/images/setup.png" width="320" alt="First-run connection form with server address and masked client token"> |
 
 *Screenshots use synthetic messages and an example server.*
 
@@ -37,10 +37,10 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 ## Features
 
 - **Simple inbox**: newest messages first, app icons, unread counts and expandable details.
-- **Display options**: optional search and filters, priority emphasis, app grouping, additional quick actions and hidden previews; disabled by default.
+- **Display options**: manage optional search and filters, priority emphasis, application grouping, quick actions and hidden previews from the Settings drawer. These are off by default.
 - **Reliable notifications**: automatically reconnects after losing the live stream and checks for missed messages in the background every minute while the browser is running. The badge and unread IDs survive restarts, without storing message content.
 - **Secure setup**: access is granted to the selected server, not every website. Separate message-access and real-time connection checks; exact, copyable server configuration where needed.
-- **Markdown and actions**: rich formatting, explicit remote-image loading, copy and safe HTTP(S) links. Deleting messages requires confirmation.
+- **Markdown and actions**: rich formatting, per-message or optional automatic image loading, copy and safe HTTP(S) links. Deleting messages requires confirmation.
 - **Multiple servers**: independent status and unread counts; resizable pop-out window.
 
 
@@ -85,7 +85,7 @@ Opening the inbox alone does not clear the badge. Expand or explicitly mark mess
 
 ## Markdown
 
-Send messages with the Gotify extra `client::display.contentType` set to `text/markdown`. Markdown, code, links and the Gotify notification image extras are supported. Remote message images are loaded only when requested, protecting against unnecessary external requests.
+Send messages with the Gotify extra `client::display.contentType` set to `text/markdown`. Markdown, code, links and the Gotify notification image extras are supported. Remote message images are click-to-load by default. To load images automatically when opening a notification, select **Settings → Privacy and images → Load images automatically**. Your choice is saved in this browser profile only; collapsed messages do not fetch their images. External image hosts may learn when an image is requested. Turn the setting off at any time to restore click-to-load. The extension never forwards your Gotify client token to image hosts.
 
 ## Building from source
 
