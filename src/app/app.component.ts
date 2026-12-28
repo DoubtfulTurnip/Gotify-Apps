@@ -11,6 +11,15 @@ import {ScrollService} from "./services/scroll.service";
 import {SidenavService} from "./services/sidenav.service";
 import {SocketService} from "./services/socket.service";
 import {ThemeService} from "./services/theme.service";
+import {DisplayPreferencesService} from "./services/display-preferences.service";
+
+export function readWindowMode(search: string, storage: Pick<Storage, "getItem" | "setItem">): boolean {
+  if (new URLSearchParams(search).get("popout") === "1") {
+    storage.setItem("gotify-detached-window", "1");
+    return true;
+  }
+  return storage.getItem("gotify-detached-window") === "1";
+}
 
 @Component({
   standalone: false,
@@ -21,14 +30,16 @@ import {ThemeService} from "./services/theme.service";
 export class AppComponent implements OnInit, AfterViewInit {
   public title = "gotify-ext";
   public currentURL = "";
-  private readonly poppedOut = new URLSearchParams(window.location.search).has("popout");
+  // The router rewrites the URL, so keep this window's mode across reloads
+  // without sharing it with a separate toolbar popup or other windows.
+  private readonly poppedOut = readWindowMode(window.location.search, sessionStorage);
   @ViewChild("sidenav") public sidenav: MatSidenav;
   @ViewChild("mgmt") public mgmtNav: MatSidenav;
   @ViewChild("scrollable", {read: ElementRef}) public scrollable: ElementRef<HTMLElement>;
 
   constructor(public sockets: SocketService, private sidenavService: SidenavService, private router: Router,
               public filterService: FilterService, private alert: AlertService, private scroll: ScrollService,
-              public themeService: ThemeService, private confirmDialog: ConfirmService) {
+              public themeService: ThemeService, private confirmDialog: ConfirmService, public preferences: DisplayPreferencesService) {
   }
 
   public ngOnInit() {

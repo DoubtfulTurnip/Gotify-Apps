@@ -13,19 +13,8 @@ import {GotifyAPIService} from "../../services/gotify-api.service";
 import {ScrollService} from "../../services/scroll.service";
 import {SocketService} from "../../services/socket.service";
 
-export interface DisplayOptions {
-  filters: boolean; priority: boolean; grouping: boolean; quickActions: boolean; privatePreviews: boolean;
-}
-export const DISPLAY_OPTIONS_KEY = "gotify-display-options";
-export function loadDisplayOptions(storage: Pick<Storage, "getItem">): DisplayOptions {
-  let stored: any = {};
-  try { stored = JSON.parse(storage.getItem(DISPLAY_OPTIONS_KEY) || "{}") || {}; } catch (_) { /* use safe defaults */ }
-  return {filters: stored.filters === true, priority: stored.priority === true, grouping: stored.grouping === true,
-    quickActions: stored.quickActions === true, privatePreviews: stored.privatePreviews === true};
-}
-export function persistDisplayOptions(storage: Pick<Storage, "setItem">, options: DisplayOptions): void {
-  storage.setItem(DISPLAY_OPTIONS_KEY, JSON.stringify(options));
-}
+import {DisplayOptions, DisplayPreferencesService, loadDisplayOptions} from "../../services/display-preferences.service";
+export {loadDisplayOptions, persistDisplayOptions} from "../../services/display-preferences.service";
 
 @Component({
   standalone: false,
@@ -43,18 +32,27 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   private appNames = new Map<string, string>();
   private allowedMedia = new Set<string>();
   private routeSubscription: any;
+  private preferenceSubscription: any;
   public unreadByServer: Record<string, number[]> = {};
   public search = "";
   public inboxFilter: "all" | "unread" | "high" = "all";
   public display = loadDisplayOptions(localStorage);
   public hidePreviews = this.display.privatePreviews;
   public groupByApp = this.display.grouping;
-  public saveDisplayOptions(): void {
-    this.hidePreviews = this.display.privatePreviews;
-    this.groupByApp = this.display.grouping;
-    if (!this.display.filters) { this.search = ""; this.inboxFilter = "all"; this.sortMode = "date"; this.urgencyFilter = "all"; }
-    persistDisplayOptions(localStorage, this.display);
+  private applyDisplayOptions(options: DisplayOptions): void {
+    if (this.display.autoImages && !options.autoImages) this.allowedMedia.clear();
+    this.display = options;
+    this.hidePreviews = options.privatePreviews;
+    this.groupByApp = options.grouping;
+    if (!options.filters) this.resetFilters();
   }
+  public resetFilters(): void {
+    this.search = ""; this.inboxFilter = "all"; this.sortMode = "date"; this.urgencyFilter = "all";
+  }
+  public hasActiveFilters(): boolean {
+    return !!this.search.trim() || this.inboxFilter !== "all" || this.urgencyFilter !== "all";
+  }
+  public hasUnreadShown(): boolean { return this.sortedMessages().some(message => this.isUnread(message)); }
   public collapsedGroups = new Set<string>();
 
   public url: string;
@@ -62,20 +60,26 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   public viewMessages: Message[] = [];
   public showLoadMore = true;
   public numLoading = 0;
+  public loadFailed = false;
   public sortMode: "date" | "priority" = "date";
   public urgencyFilter: "all" | "urgent" | "high" | "normal" = "all";
   private expandedMessages = new Set<string>();
 
   constructor(private route: ActivatedRoute, private gotifyAPI: GotifyAPIService, private sockets: SocketService,
               private alert: AlertService, private filterService: FilterService, private scroll: ScrollService,
-              private cdr: ChangeDetectorRef, private confirmDialog: ConfirmService) {
+              private cdr: ChangeDetectorRef, private confirmDialog: ConfirmService, private preferences: DisplayPreferencesService) {
   }
 
   public ngOnInit() {
+    this.preferenceSubscription = this.preferences.changes$.subscribe(options => {
+      this.applyDisplayOptions(options);
+      this.cdr.markForCheck();
+    });
     this.routeSubscription = this.route.params.subscribe((params) => {
       this.destroy$.next(true);
       this.messages = [];
       this.numLoading = 0;
+      this.loadFailed = false;
       this.isInitialLoad = true;
       this.url = params.url ? decodeURIComponent(params.url) : "All";
       this.oldestMsgPerServer.clear();
@@ -106,6 +110,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   public ngOnDestroy(): void {
     this.destroy$.next(true);
     this.routeSubscription?.unsubscribe();
+    this.preferenceSubscription?.unsubscribe();
     this.destroy$.complete();
   }
 
@@ -148,6 +153,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   }
 
   private LoadMessages() {
+    this.loadFailed = false;
     if (this.url === "All") {
       this.sockets.initSocket().pipe(takeUntil(this.destroy$)).subscribe((res: GotifySocket) => {
         this.numLoading++;
@@ -160,7 +166,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
             this.filterMessages();
             this.decrementLoadingCount();
             this.cdr.detectChanges();
-          }, (err) => { this.decrementLoadingCount(); this.alert.error(err, "Unable to load previous messages"); });
+          }, (err) => { this.loadFailed = true; this.decrementLoadingCount(); this.alert.error(err, "Unable to load previous messages"); });
       });
     } else {
       const since = this.oldestMsgPerServer.get(this.url) ?? Number.MAX_SAFE_INTEGER;
@@ -173,7 +179,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
           this.filterMessages();
           this.decrementLoadingCount();
           this.cdr.detectChanges();
-        }, (err) => { this.decrementLoadingCount(); this.alert.error(err, "Unable to load previous messages"); });
+        }, (err) => { this.loadFailed = true; this.decrementLoadingCount(); this.alert.error(err, "Unable to load previous messages"); });
     }
   }
 
@@ -311,7 +317,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   public markVisibleRead(): void { for (const message of this.sortedMessages()) if (this.isUnread(message)) this.markRead(message); }
 
   public hasRemoteMedia(message: Message): boolean { return !!message.bigImageUrl() || this.hasInlineImage(message); }
-  public mediaLoaded(message: Message): boolean { return this.allowedMedia.has(this.messageKey(message)); }
+  public mediaLoaded(message: Message): boolean { return this.display.autoImages || this.allowedMedia.has(this.messageKey(message)); }
   public loadMedia(message: Message): void { this.allowedMedia.add(this.messageKey(message)); }
   public toggleGroup(key: string): void { if (this.collapsedGroups.has(key)) this.collapsedGroups.delete(key); else this.collapsedGroups.add(key); }
   public groups(): {key: string; label: string; entries: Message[]}[] {
