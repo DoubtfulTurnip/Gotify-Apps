@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 
 root = Path(sys.argv[1]).resolve()
 engine = sys.argv[2] if len(sys.argv) > 2 else "chromium"
@@ -184,7 +184,10 @@ with sync_playwright() as p:
             page.get_by_role("searchbox",name="Search loaded messages").fill("not-a-real-message-12345")
             page.get_by_role("heading",name="No matching messages").wait_for()
             page.get_by_role("button",name="Reset filters").click()
-            assert page.locator(".message-row").count()==len(messages)
+            # Angular schedules the DOM update after the click. Wait for the
+            # exact expected condition rather than reading the old tree.
+            expect(page.get_by_role("searchbox",name="Search loaded messages")).to_have_value("")
+            expect(page.locator(".message-row")).to_have_count(len(messages))
             page.get_by_role("button",name="Settings",exact=True).click()
             page.get_by_role("heading",name="Settings",exact=True).wait_for()
             page.wait_for_timeout(300)
