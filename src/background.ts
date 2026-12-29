@@ -1,11 +1,14 @@
 import {ApiFailure,DeliveryManager} from "./app/classes/delivery-manager";
 import {ConnectionConfig,DeliveryRecordMap,DeliveryStatusMap,permissionPattern} from "./app/classes/delivery-state";
 
+import {PINS_KEY,PinRef,restorePins,setPin,validPin} from "./app/classes/pins";
+
 const CONNECTION_KEY="connections";
 const RECORD_KEY="deliveryRecordsV1";
 const STATUS_KEY="deliveryStatus";
 const ALARM="gotify-reconcile";
 let configurations:ConnectionConfig[]=[];
+let pins:PinRef[]=[];
 let started=false;
 let storageQueue=Promise.resolve(true);
 let configQueue=Promise.resolve();
@@ -70,8 +73,9 @@ function setConfigs(value:unknown,restored?:DeliveryRecordMap):void {
   configurations=Array.isArray(value)?value.filter(isConfig):[];
   manager.replaceConnections(configurations,restored);
 }
-const initialised=readStorage([CONNECTION_KEY,RECORD_KEY]).then(result=>{
+const initialised=readStorage([CONNECTION_KEY,RECORD_KEY,PINS_KEY]).then(result=>{
   setConfigs(result[CONNECTION_KEY],result[RECORD_KEY]);
+  pins=restorePins(result[PINS_KEY],new Set(configurations.map(c=>c.url)));
   started=true;
   chrome.alarms.create(ALARM,{periodInMinutes:1});
 });
@@ -99,8 +103,29 @@ chrome.runtime.onMessage.addListener((request,sender,reply)=>{
         }else if(request.kind==="gotify-remove"&&typeof request.url==="string"){
           next=next.filter(c=>c.url!==request.url);
         }else{return false;}
-        const ok=await writeStorage({[CONNECTION_KEY]:next});
-        if(ok)setConfigs(next);
+        // Do not carry pins into an account with a different credential.
+        const retained=pins.filter(pin=>next.some(c=>c.url===pin.url && configurations.some(old=>old.url===c.url && old.token===c.token)));
+        const ok=await writeStorage({[CONNECTION_KEY]:next,[PINS_KEY]:retained});
+        if(ok){pins=retained;setConfigs(next);}
+        return ok;
+      });
+      configQueue=operation.then(()=>undefined,()=>undefined);
+      operation.then(ok=>reply({ok}),()=>reply({ok:false}));
+      return true;
+    }
+    case "gotify-pin-set":
+    case "gotify-pins-clear-server":{
+      const operation=configQueue.then(async()=>{
+        await initialised;
+        if(typeof request.url!=="string"||!configurations.some(c=>c.url===request.url)) return false;
+        let next:PinRef[]|null;
+        if(request.kind==="gotify-pin-set"){
+          if(!validPin({url:request.url,id:request.id})||typeof request.pinned!=="boolean") return false;
+          next=setPin(pins,{url:request.url,id:request.id},request.pinned);
+        } else next=pins.filter(p=>p.url!==request.url);
+        if(!next) return false;
+        const ok=await writeStorage({[PINS_KEY]:next});
+        if(ok) pins=next;
         return ok;
       });
       configQueue=operation.then(()=>undefined,()=>undefined);

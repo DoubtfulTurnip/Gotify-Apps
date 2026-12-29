@@ -1,5 +1,5 @@
 import {Injectable} from "@angular/core";
-import {BackToTopService} from "./back-to-top.service";
+import {BehaviorSubject} from "rxjs";
 
 @Injectable({
   providedIn: "root",
@@ -8,17 +8,14 @@ export class ScrollService {
   private static readonly BACK_TO_TOP_THRESHOLD = 200;
   private scrollbarRef?: HTMLElement;
 
-  constructor(private backToTop: BackToTopService) {
-  }
+  private scrolled=new BehaviorSubject(false);
+  public scrolled$=this.scrolled.asObservable();
 
   public setScrollBarRef(ref: HTMLElement) {
     this.scrollbarRef = ref;
     ref.addEventListener("scroll", () => {
-      if (ref.scrollTop > ScrollService.BACK_TO_TOP_THRESHOLD) {
-        this.backToTop.show();
-      } else {
-        this.backToTop.hide();
-      }
+      const next=ref.scrollTop>ScrollService.BACK_TO_TOP_THRESHOLD;
+      if(next!==this.scrolled.value)this.scrolled.next(next);
     }, {passive: true});
   }
 

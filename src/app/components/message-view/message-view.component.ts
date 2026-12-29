@@ -1,7 +1,7 @@
 import {ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit} from "@angular/core";
 import {ActivatedRoute} from "@angular/router";
-import {Subject} from "rxjs";
-import {takeUntil} from "rxjs/operators";
+import {Subject,Subscription,from,of} from "rxjs";
+import {takeUntil,mergeMap,map,catchError,finalize} from "rxjs/operators";
 import {GotifySocket} from "../../classes/gotify-socket";
 import {Application} from "../../models/application.model";
 import {BulkMessages} from "../../models/bulk-messages.model";
@@ -13,7 +13,8 @@ import {GotifyAPIService} from "../../services/gotify-api.service";
 import {ScrollService} from "../../services/scroll.service";
 import {SocketService} from "../../services/socket.service";
 
-import {DisplayOptions, DisplayPreferencesService, loadDisplayOptions} from "../../services/display-preferences.service";
+import {DisplayOptions, DisplayPreferencesService, loadDisplayOptions, SortMode} from "../../services/display-preferences.service";
+import {MAX_PINS,PinRef,pinKey} from "../../classes/pins";
 export {loadDisplayOptions, persistDisplayOptions} from "../../services/display-preferences.service";
 
 @Component({
@@ -25,6 +26,17 @@ export {loadDisplayOptions, persistDisplayOptions} from "../../services/display-
 export class MessageViewComponent implements OnInit, OnDestroy {
   public selectedApp: {key:string; url:string; id:number; label:string; icon:string|null; count:number} | null = null;
   public showMoreApps = false;
+  public pinnedOnly=false;
+  public showInboxActions=false;
+  public pinLoading=false;
+  public pinFailed=false;
+  public pinFeedback="";
+  public missingPins:PinRef[]=[];
+  private pins:PinRef[]=[];
+  private pinMessages=new Map<string,Message>();
+  private pinPending=new Set<string>();
+  private pinSubscription?:Subscription;
+  private sortSubscription?:Subscription;
   public markingRead = false;
   private unreadAppsByServer: Record<string, Record<number,number>> = {};
   private appPaging = new Map<string, number>();
@@ -56,10 +68,10 @@ export class MessageViewComponent implements OnInit, OnDestroy {
     this.resetAdvancedFilters();
   }
   private resetAdvancedFilters(): void {
-    this.search = ""; this.inboxFilter = "all"; this.sortMode = "date"; this.urgencyFilter = "all";
+    this.search = ""; this.inboxFilter = "all"; this.urgencyFilter = "all";
   }
   public hasActiveFilters(): boolean {
-    return !!this.selectedApp || !!this.search.trim() || this.inboxFilter !== "all" || this.urgencyFilter !== "all";
+    return this.pinnedOnly || !!this.selectedApp || !!this.search.trim() || this.inboxFilter !== "all" || this.urgencyFilter !== "all";
   }
   public collapsedGroups = new Set<string>();
 
@@ -69,7 +81,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   public showLoadMore = true;
   public numLoading = 0;
   public loadFailed = false;
-  public sortMode: "date" | "priority" = "date";
+  public sortMode: SortMode = "date";
   public urgencyFilter: "all" | "urgent" | "high" | "normal" = "all";
   private expandedMessages = new Set<string>();
 
@@ -83,6 +95,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
       this.applyDisplayOptions(options);
       this.cdr.markForCheck();
     });
+    this.sortSubscription=this.preferences.sort$.subscribe(mode=>{this.sortMode=mode;this.cdr.markForCheck();});
     this.routeSubscription = this.route.params.subscribe((params) => {
       this.destroy$.next(true);
       this.messages = [];
@@ -93,6 +106,10 @@ export class MessageViewComponent implements OnInit, OnDestroy {
       this.oldestMsgPerServer.clear();
       this.appPaging.clear();
       this.selectedApp = null;
+      this.pinnedOnly=false;
+      this.stopPinLoad();
+      this.pinMessages.clear();
+      this.missingPins=[];
       this.showMoreApps = false;
       this.expandedMessages.clear();
       this.allowedMedia.clear();
@@ -112,6 +129,12 @@ export class MessageViewComponent implements OnInit, OnDestroy {
         this.cdr.detectChanges();
       });
 
+      this.sockets.pins$.pipe(takeUntil(this.destroy$)).subscribe(pins=>{
+        this.pins=pins;this.missingPins=this.missingPins.filter(pin=>this.isPinned(pin));
+        for(const [key,message] of this.pinMessages) if(!this.isPinned(message))this.pinMessages.delete(key);
+        if(this.pinnedOnly) this.loadPinned(false);
+        this.cdr.markForCheck();
+      });
       this.filterService.changed$.pipe(takeUntil(this.destroy$)).subscribe(() => {
         this.filterMessages();
         this.cdr.detectChanges();
@@ -123,6 +146,8 @@ export class MessageViewComponent implements OnInit, OnDestroy {
     this.destroy$.next(true);
     this.routeSubscription?.unsubscribe();
     this.preferenceSubscription?.unsubscribe();
+    this.sortSubscription?.unsubscribe();
+    this.stopPinLoad();
     this.destroy$.complete();
   }
 
@@ -218,6 +243,8 @@ export class MessageViewComponent implements OnInit, OnDestroy {
     this.gotifyAPI.DeleteMessage(msg.url, this.sockets.getSocket(msg.url).GetToken(), msg.id).subscribe(() => {
       this.messages = this.messages.filter(candidate => this.messageKey(candidate) !== this.messageKey(msg));
       this.markRead(msg);
+      this.pinMessages.delete(pinKey(msg));
+      if(this.isPinned(msg)) void this.setMessagePin(msg,false);
       this.filterMessages();
     }, (err) => this.alert.error(err, "Unable to delete message"));
     });
@@ -241,6 +268,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
               return msg.url !== res.GetURL();
             });
             this.sockets.markRead(res.GetURL());
+            void this.clearServerPins(res.GetURL());
             this.filterMessages();
             this.cdr.detectChanges();
           }, (err) => this.alert.error(err, `Unable to delete all messages for ${res.url}`));
@@ -249,6 +277,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
         this.gotifyAPI.DeleteAllMessages(this.url, this.sockets.getSocket(this.url).GetToken()).subscribe(() => {
           this.messages = [];
           this.sockets.markRead(this.url);
+          void this.clearServerPins(this.url);
           this.filterMessages();
           this.cdr.detectChanges();
         }, (err) => this.alert.error(err, `Unable to delete all messages`));
@@ -257,7 +286,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   }
 
   private filterMessages() {
-    this.showLoadMore = this.selectedApp ? this.appPaging.get(this.selectedApp.key) !== 0 :
+    this.showLoadMore = this.pinnedOnly ? false : this.selectedApp ? this.appPaging.get(this.selectedApp.key) !== 0 :
       !Array.from(this.oldestMsgPerServer.values()).every(val=>val===0);
 
     if (this.url === "All" || this.selectedApp) {
@@ -289,7 +318,8 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   }
 
   public sortedMessages(): Message[] {
-    return this.viewMessages
+    const source=this.pinnedOnly?[...this.pinMessages.values()].filter(message=>this.isPinned(message)):this.viewMessages;
+    return source
       .filter(message => !this.selectedApp || this.selectedApp.url===message.url && this.selectedApp.id===message.appid)
       .filter(message => (this.inboxFilter !== "unread" || this.isUnread(message) || this.isExpanded(message)) && (this.inboxFilter !== "high" || message.priority >= 5))
       .filter(message => !this.search.trim() || (!this.hidePreviews && [message.title, message.message, this.appName(message)].join(" ").toLowerCase().includes(this.search.trim().toLowerCase())) || (this.hidePreviews && this.appName(message).toLowerCase().includes(this.search.trim().toLowerCase())))
@@ -298,11 +328,68 @@ export class MessageViewComponent implements OnInit, OnDestroy {
       const dateDelta = new Date(b.message.date).getTime() - new Date(a.message.date).getTime();
       const result = this.sortMode === "priority"
         ? (b.message.priority || 0) - (a.message.priority || 0) || dateDelta
-        : dateDelta;
+        : this.sortMode==="oldest" ? -dateDelta : this.sortMode==="unread" ? Number(this.isUnread(b.message))-Number(this.isUnread(a.message))||dateDelta : dateDelta;
       return result || a.index - b.index;
     }).map(({message}) => message);
   }
 
+  public changeSort(mode:SortMode):void {
+    if(!this.preferences.updateSort(mode)) this.pinFeedback="Could not save sort order. Try again.";
+    else this.pinFeedback="";
+  }
+  public pinnedCount():number {return this.scopedPins().length;}
+  private scopedPins():PinRef[] {return this.pins.filter(pin=>this.url==="All"||this.url===pin.url);}
+  public isPinned(pin:PinRef):boolean {return this.pins.some(p=>p.url===pin.url&&p.id===pin.id);}
+  public pinBusy(pin:PinRef):boolean {return this.pinPending.has(pinKey(pin));}
+  public async setMessagePin(pin:PinRef,pinned:boolean):Promise<void>{
+    const key=pinKey(pin);
+    if(this.pinPending.has(key))return;
+    if(pinned&&this.pins.length>=MAX_PINS) {this.pinFeedback="You can pin up to "+MAX_PINS+" notifications. Unpin one first.";return;}
+    this.pinFeedback="";
+    this.pinPending.add(key);
+    try {
+      if(!await this.sockets.setPin(pin.url,pin.id,pinned)) this.pinFeedback="Could not save pin. Try again.";
+    } catch {this.pinFeedback="Could not save pin. Try again.";}
+    finally {this.pinPending.delete(key);this.cdr.markForCheck();}
+  }
+  private async clearServerPins(url:string):Promise<void>{
+    try {
+      if(this.pins.some(p=>p.url===url) && !await this.sockets.clearPins(url)) this.pinFeedback="Could not remove pins for deleted notifications.";
+    } catch {this.pinFeedback="Could not remove pins for deleted notifications.";}
+  }
+  public togglePinned():void {
+    const entering=!this.pinnedOnly;
+    this.selectApp(null);
+    this.resetAdvancedFilters();
+    this.pinnedOnly=entering;
+    this.filterMessages();
+    if(entering)this.loadPinned();
+  }
+  private stopPinLoad():void {this.pinSubscription?.unsubscribe();this.pinLoading=false;}
+  public loadPinned(refresh=true):void {
+    this.stopPinLoad();
+    if(!this.pinnedOnly)return;
+    if(refresh){this.pinMessages.clear();this.missingPins=[];}
+    const refs=this.scopedPins().filter(pin=>!this.pinMessages.has(pinKey(pin))&&!this.missingPins.some(m=>pinKey(m)===pinKey(pin)));
+    this.pinFailed=false;
+    if(!refs.length)return;
+    this.pinLoading=true;
+    this.pinSubscription=from(refs).pipe(
+      mergeMap(pin=>{
+        const socket=this.sockets.getSocket(pin.url);
+        return (socket?this.gotifyAPI.GetPinnedMessage(pin.url,socket.GetToken(),pin.id).pipe(map(message=>({pin,message,failed:false})),catchError(()=>of({pin,message:null,failed:true}))):of({pin,message:null,failed:true}));
+      },4),
+      takeUntil(this.destroy$),
+      finalize(()=>{this.pinLoading=false;this.cdr.markForCheck();})
+    ).subscribe(result=>{
+      if(!this.isPinned(result.pin))return;
+      if(result.failed)this.pinFailed=true;
+      else if(result.message)this.pinMessages.set(pinKey(result.pin),result.message);
+      else this.missingPins.push(result.pin);
+      this.cdr.markForCheck();
+    });
+  }
+  public trackPin=(_:number,pin:PinRef)=>pinKey(pin);
   public trackGroup = (_: number, group: {key: string}) => group.key;
   public trackMessage = (_: number, message: Message) => this.messageKey(message);
 
@@ -389,19 +476,24 @@ export class MessageViewComponent implements OnInit, OnDestroy {
     // The visible app bar is the primary navigation. Reset the old drawer's
     // temporary multi-app selection so it cannot invisibly hide a chosen app.
     this.filterService.resetApplications?.();
-    if (this.selectedApp?.key===app?.key) return;
+    const wasPinned=this.pinnedOnly;
+    this.pinnedOnly=false;
+    if(wasPinned)this.stopPinLoad();
+    if (!wasPinned && this.selectedApp?.key===app?.key) return;
     this.selectedApp=app;
     this.filterMessages();
     if (app && !this.appPaging.has(app.key)) { this.isInitialLoad=true;this.LoadMessages(); }
   }
   public markScopeCount(): number {
-    return this.scopeEntries().reduce((sum,[url,ids])=>sum+ids.filter(id=>!this.selectedApp||
-      url===this.selectedApp.url&&this.unreadAppId(url,id)===this.selectedApp.id).length,0);
+    return this.scopeEntries().reduce((sum,[url,ids])=>sum+ids.filter(id=>this.readScopeIncludes(url,id)).length,0);
+  }
+  private readScopeIncludes(url:string,id:number):boolean {
+    if(this.pinnedOnly)return this.isPinned({url,id});
+    return !this.selectedApp||url===this.selectedApp.url&&this.unreadAppId(url,id)===this.selectedApp.id;
   }
   public async markScopeRead(): Promise<void> {
     if(this.markingRead) return;
-    const groups=this.scopeEntries().map(([url,ids])=>({url,ids:ids.filter(id=>!this.selectedApp||
-      url===this.selectedApp.url&&this.unreadAppId(url,id)===this.selectedApp.id)})).filter(g=>g.ids.length);
+    const groups=this.scopeEntries().map(([url,ids])=>({url,ids:ids.filter(id=>this.readScopeIncludes(url,id))})).filter(g=>g.ids.length);
     if(!groups.length) return;
     this.markingRead=true;
     try {

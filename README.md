@@ -38,6 +38,7 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 
 - **Simple inbox**: newest messages first, expandable details, and a compact application bar with live unread counts.
 - **One-click unread management**: mark all notifications read, or select an application and mark its unread messages read, including older messages not loaded on screen. Nothing is deleted.
+- **Remembered sorting and pins**: sort by newest, oldest, priority or unread first; your choice is kept on this device. Pin important notifications and open the compact Pinned view, even when they are outside the loaded inbox.
 - **Display options**: manage optional search and filters, priority emphasis, application grouping, quick actions and hidden previews from the Settings drawer. These are off by default.
 - **Reliable notifications**: automatically reconnects after losing the live stream and checks for missed messages in the background every minute while the browser is running. The badge and unread IDs survive restarts, without storing message content.
 - **Secure setup**: access is granted to the selected server, not every website. Separate message-access and real-time connection checks; exact, copyable server configuration where needed.
@@ -83,6 +84,8 @@ The extension uses token-authenticated requests, rejects unexpected HTTP redirec
 When a live stream drops, the extension retries with increasing delays (capped at one minute) and uses the same authenticated REST checks to reconcile missed message IDs. Catch-up continues over multiple bounded batches. When the browser is closed, it cannot receive notifications; it catches up after the next startup. An existing server's first successful synchronisation establishes a baseline rather than marking all historical messages unread.
 
 Opening the inbox alone does not clear the badge. **All** shows the complete inbox. Select an application icon to filter its messages, and choose **Mark app read** to clear that application's unread count. **Mark all read** clears all unread notifications for the current server selection, including those not loaded on screen. Newly arriving notifications remain unread. This never deletes messages from Gotify. Unread state is local to this browser profile; existing unread counts are retained on upgrade, while application details for older notifications are recovered in bounded batches.
+
+Pinned notifications store only the server and message ID locally, and are fetched when you open **Pinned**. Pinning or unpinning does not mark a message read or delete it. [View the Pinned inbox](docs/images/pinned.png). Pins remain available while the original notification exists on Gotify; they do not override the server's deletion or retention rules. Sorting applies to notifications currently loaded and is remembered across popup and detached-window sessions.
 
 ## Markdown
 

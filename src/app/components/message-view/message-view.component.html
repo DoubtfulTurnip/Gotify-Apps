@@ -1,10 +1,10 @@
 <section class="inbox" aria-label="Notifications">
   <div class="inbox-heading">
-    <h2 [title]="selectedApp?.label">{{selectedApp ? selectedApp.label : 'Inbox'}}</h2>
-    <button type="button" mat-stroked-button [disabled]="markingRead || !markScopeCount()" (click)="markScopeRead()" [attr.aria-label]="selectedApp ? 'Mark all '+selectedApp.label+' notifications as read' : 'Mark all notifications as read'"><mat-icon aria-hidden="true">done_all</mat-icon> {{markingRead ? 'Saving…' : (selectedApp ? 'Mark app read' : 'Mark all read')}}</button>
+    <h2 [title]="selectedApp?.label">{{pinnedOnly ? 'Pinned' : (selectedApp ? selectedApp.label : 'Inbox')}}</h2>
+    <button type="button" mat-stroked-button [disabled]="markingRead || !markScopeCount()" (click)="markScopeRead()" [attr.aria-label]="pinnedOnly ? 'Mark pinned notifications as read' : (selectedApp ? 'Mark all '+selectedApp.label+' notifications as read' : 'Mark all notifications as read')"><mat-icon aria-hidden="true">done_all</mat-icon> {{markingRead ? 'Saving…' : (pinnedOnly ? 'Mark pinned read' : (selectedApp ? 'Mark app read' : 'Mark all read'))}}</button>
   </div>
-  <nav class="app-filter-bar" aria-label="Filter by application">
-    <button type="button" class="app-filter" [attr.aria-pressed]="!selectedApp" (click)="selectApp(null)" [attr.aria-label]="'All applications, '+totalUnread()+' unread'" title="All applications">
+  <nav *ngIf="!pinnedOnly" class="app-filter-bar" [class.expanded]="showMoreApps" aria-label="Filter by application">
+    <button type="button" class="app-filter" [attr.aria-pressed]="!selectedApp && !pinnedOnly" (click)="selectApp(null)" [attr.aria-label]="'All applications, '+totalUnread()+' unread'" title="All applications">
       <span class="app-filter-icon"><mat-icon aria-hidden="true">apps</mat-icon><span *ngIf="totalUnread()" class="app-count">{{totalUnread()>999?'999+':totalUnread()}}</span></span><span class="app-filter-label">All</span>
     </button>
     <button type="button" class="app-filter" *ngFor="let app of visibleAppFilters();trackBy:trackApp" [attr.aria-pressed]="selectedApp?.key===app.key" (click)="selectApp(app)" [attr.aria-label]="app.label+', '+app.count+' unread'+(url==='All'?' on '+app.url:'')" [title]="app.label+(url==='All'?' · '+app.url:'')">
@@ -12,7 +12,7 @@
     </button>
     <button *ngIf="appFilters().length>appLimit()+1" type="button" class="app-filter" [attr.aria-expanded]="showMoreApps" (click)="showMoreApps=!showMoreApps" [attr.aria-label]="showMoreApps?'Show fewer applications':'Show '+(appFilters().length-visibleAppFilters().length)+' more applications'"><span class="app-filter-icon"><mat-icon aria-hidden="true">{{showMoreApps?'expand_less':'more_horiz'}}</mat-icon></span><span class="app-filter-label">{{showMoreApps?'Less':(appFilters().length-visibleAppFilters().length)+' more'}}</span></button>
   </nav>
-  <p *ngIf="unknownUnread()" class="app-filter-help">{{unknownUnread()}} unread awaiting app details. Mark all read includes these.</p>
+  <p *ngIf="!pinnedOnly && unknownUnread()" class="app-filter-help">{{unknownUnread()}} unread awaiting app details. Mark all read includes these.</p>
   <div *ngIf="display.filters" class="filter-bar" aria-label="Inbox filter">
     <button type="button" [attr.aria-pressed]="inboxFilter === 'all'" (click)="inboxFilter='all'">All</button>
     <button type="button" [attr.aria-pressed]="inboxFilter === 'unread'" (click)="inboxFilter='unread'">Unread</button>
@@ -21,31 +21,42 @@
   <div *ngIf="display.filters" class="search-row"><input type="search" [(ngModel)]="search" placeholder="Search loaded messages" aria-label="Search loaded messages">
 
   </div>
-  <details class="more-options">
-    <summary>Inbox actions</summary>
+  <div class="inbox-tools" aria-label="Inbox controls">
+    <label class="sort-control" title="Change the order of loaded notifications"><mat-icon aria-hidden="true">sort</mat-icon><select aria-label="Sort notifications" [ngModel]="sortMode" (ngModelChange)="changeSort($event)">
+      <option value="date">Newest</option><option value="oldest">Oldest</option><option value="priority">Priority</option><option value="unread">Unread first</option>
+    </select></label>
+    <button type="button" class="pinned-control" [attr.aria-pressed]="pinnedOnly" (click)="togglePinned()" [attr.aria-label]="pinnedOnly?'Back to inbox':'Pinned notifications, '+pinnedCount()" [title]="pinnedOnly?'Back to inbox':'View saved notifications'"><mat-icon aria-hidden="true">{{pinnedOnly?'inbox':'push_pin'}}</mat-icon> {{pinnedOnly?'Inbox':'Pinned'}} <span *ngIf="!pinnedOnly&&pinnedCount()">{{pinnedCount()}}</span></button>
+    <button type="button" class="inbox-actions" (click)="showInboxActions=!showInboxActions" [attr.aria-expanded]="showInboxActions" aria-label="Inbox actions" title="Inbox actions"><mat-icon aria-hidden="true">more_horiz</mat-icon></button>
+  </div>
+  <p *ngIf="pinFeedback" class="pin-feedback" role="alert">{{pinFeedback}}</p>
+  <div *ngIf="showInboxActions" class="more-options">
     <div class="options-grid">
       <ng-container *ngIf="display.filters">
-        <label>Sort <select [(ngModel)]="sortMode"><option value="date">Newest first</option><option value="priority">Priority first</option></select></label>
         <label>Priority <select [(ngModel)]="urgencyFilter"><option value="all">Any</option><option value="urgent">Urgent only</option><option value="high">High only</option><option value="normal">Normal only</option></select></label>
       </ng-container>
       <button type="button" class="danger" (click)="DeleteAllMessages()">Clear all messages</button>
     </div>
-  </details>
-  <mat-progress-bar *ngIf="numLoading > 0" mode="indeterminate"></mat-progress-bar>
-  <div *ngIf="loadFailed" class="load-error" role="status">
+  </div>
+  <mat-progress-bar *ngIf="pinnedOnly ? pinLoading : numLoading > 0" mode="indeterminate"></mat-progress-bar>
+  <div *ngIf="pinnedOnly && pinFailed" class="load-error" role="status"><span>Could not load some pinned notifications.</span><button type="button" mat-stroked-button (click)="loadPinned()">Retry</button></div>
+  <div *ngIf="pinnedOnly && missingPins.length" class="missing-pins">
+    <div *ngFor="let pin of missingPins;trackBy:trackPin"><span>Notification no longer available</span><button type="button" mat-stroked-button [disabled]="pinBusy(pin)" (click)="setMessagePin(pin,false)">Unpin</button></div>
+  </div>
+  <div *ngIf="!pinnedOnly && loadFailed" class="load-error" role="status">
     <span><mat-icon>warning_amber</mat-icon> Could not load some messages.</span>
     <button type="button" mat-stroked-button (click)="LoadMore()">Try again</button>
   </div>
-  <div *ngIf="sortedMessages().length === 0 && numLoading === 0 && !loadFailed" class="empty-state">
+  <div *ngIf="sortedMessages().length === 0 && (pinnedOnly ? !pinLoading && !pinFailed && !missingPins.length : numLoading === 0 && !loadFailed)" class="empty-state">
     <mat-icon class="empty-icon">{{hasActiveFilters() ? 'search_off' : 'notifications_none'}}</mat-icon>
-    <h2>{{hasActiveFilters() ? 'No matching messages' : 'No messages yet'}}</h2>
-    <p>{{hasActiveFilters() ? 'Try changing your search or filters.' : 'New alerts will appear here.'}}</p>
-    <button *ngIf="hasActiveFilters()" type="button" mat-stroked-button (click)="resetFilters()">Reset filters</button>
+    <h2>{{pinnedOnly ? 'No pinned notifications' : (hasActiveFilters() ? 'No matching messages' : 'No messages yet')}}</h2>
+    <p>{{pinnedOnly ? 'Tap the pin on any notification to save it here.' : (hasActiveFilters() ? 'Try changing your search or filters.' : 'New alerts will appear here.')}}</p>
+    <button *ngIf="hasActiveFilters() && !pinnedOnly" type="button" mat-stroked-button (click)="resetFilters()">{{pinnedOnly ? 'Back to inbox' : 'Reset filters'}}</button>
   </div>
   <ng-container *ngFor="let group of groups(); trackBy: trackGroup">
     <button *ngIf="groupByApp" class="group-title" type="button" (click)="toggleGroup(group.key)" [attr.aria-expanded]="!collapsedGroups.has(group.key)">{{group.label}} <span>{{group.entries.length}}</span><mat-icon>{{collapsedGroups.has(group.key) ? 'expand_more' : 'expand_less'}}</mat-icon></button>
     <ng-container *ngIf="!groupByApp || !collapsedGroups.has(group.key)">
       <article *ngFor="let message of group.entries; trackBy: trackMessage" class="message-row" [class.is-unread]="isUnread(message)" [class.is-urgent]="display.priority &amp;&amp; priorityTier(message.priority)==='urgent'">
+        <div class="message-head">
         <button class="message-summary" type="button" (click)="toggleExpanded(message)" [attr.aria-expanded]="isExpanded(message)">
           <img *ngIf="getAppIcon(message)" [src]="getAppIcon(message)" class="app-avatar" loading="lazy" referrerpolicy="no-referrer" alt="">
           <mat-icon *ngIf="!getAppIcon(message)" class="app-avatar fallback">notifications</mat-icon>
@@ -57,6 +68,8 @@
           </span>
           <span class="message-right"><span *ngIf="isUnread(message)" class="unread-dot">Unread</span><span *ngIf="display.priority &amp;&amp; priorityTier(message.priority)!=='normal'" class="priority-badge" [class.priority-high]="priorityTier(message.priority)==='high'" [class.priority-urgent]="priorityTier(message.priority)==='urgent'">{{priorityLabel(message.priority)}}</span><mat-icon>{{isExpanded(message)?'expand_less':'expand_more'}}</mat-icon></span>
         </button>
+        <button class="pin-button" type="button" [attr.aria-pressed]="isPinned(message)" [disabled]="pinBusy(message)" [attr.aria-label]="isPinned(message)?'Unpin notification':'Pin notification'" [title]="isPinned(message)?'Unpin notification':'Pin notification'" (click)="setMessagePin(message,!isPinned(message))"><mat-icon aria-hidden="true">push_pin</mat-icon></button>
+        </div>
         <div *ngIf="isExpanded(message)" class="message-detail">
           <div *ngIf="message.isMarkdown(); else plainMessage" class="msg-content" [innerHTML]="message.message | markdown:mediaLoaded(message)"></div>
           <ng-template #plainMessage><div class="msg-content plain-message">{{message.message}}</div></ng-template>
@@ -78,5 +91,5 @@
       </article>
     </ng-container>
   </ng-container>
-  <div *ngIf="showLoadMore && numLoading===0" class="load-more-area"><button mat-stroked-button (click)="LoadMore()">Load older messages</button></div>
+  <div *ngIf="!pinnedOnly && showLoadMore && numLoading===0" class="load-more-area"><button mat-stroked-button (click)="LoadMore()">Load older messages</button></div>
 </section>

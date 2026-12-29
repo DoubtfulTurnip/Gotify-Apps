@@ -3,6 +3,7 @@ import {AppModule} from "../../app.module";
 
 import {of} from "rxjs";
 import {Message} from "../../models/message.model";
+import {loadSortMode,persistSortMode} from "../../services/display-preferences.service";
 import { MessageViewComponent, loadDisplayOptions, persistDisplayOptions } from "./message-view.component";
 
 describe("MessageViewComponent", () => {
@@ -125,6 +126,32 @@ describe("MessageViewComponent", () => {
       const app={key:url+":3",url,id:3,label:"App",count:1,icon:null};
       target.selectApp(app);expect(target.sortedMessages()).toEqual([old]);expect(reset).toHaveBeenCalled();
       target.selectApp(null);expect(target.sortedMessages()).toEqual([old]);
+    });
+    it("persists every explicit sort independently of optional filters",()=>{
+      const values=new Map<string,string>();
+      const storage={getItem:(k:string)=>values.get(k)||null,setItem:(k:string,v:string)=>{values.set(k,v);}};
+      expect(loadSortMode(storage)).toBe("date");
+      for(const mode of ["oldest","priority","unread"] as const){expect(persistSortMode(storage,mode)).toBeTrue();expect(loadSortMode(storage)).toBe(mode);}
+      const target=bareComponent();target.sortMode="unread";
+      (target as any).resetAdvancedFilters();
+      expect(target.sortMode).toBe("unread");
+      const first=message(1,0,"2026-01-01T00:00:00Z"),second=message(2,0,"2026-02-01T00:00:00Z");
+      target.viewMessages=[second,first];target.unreadByServer={[first.url]:[1]};
+      expect(target.sortedMessages()).toEqual([first,second]);
+      target.sortMode="oldest";expect(target.sortedMessages()).toEqual([first,second]);
+    });
+    it("pins without marking read, and pinned-only mark scope includes only referenced IDs",async()=>{
+      const target=bareComponent(),m=message(1,1,"2026-01-01T00:00:00Z");
+      target.url="All";target.unreadByServer={[m.url]:[1,2]};
+      const pin=jasmine.createSpy().and.returnValue(Promise.resolve(true));
+      const read=jasmine.createSpy();
+      (target as any).sockets={setPin:pin,markRead:read};
+      (target as any).cdr={markForCheck:()=>{}};
+      await target.setMessagePin(m,true);
+      expect(pin).toHaveBeenCalledOnceWith(m.url,1,true);expect(read).not.toHaveBeenCalled();
+      (target as any).pins=[{url:m.url,id:1}];
+      target.pinnedOnly=true;
+      expect(target.markScopeCount()).toBe(1);
     });
     it("keeps remote media blocked until opted in for that message", () => {
       const target = bareComponent();

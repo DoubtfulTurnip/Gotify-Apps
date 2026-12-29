@@ -39,6 +39,7 @@
           <img src="assets/logo-48.png" class="brand" alt="">
           <h1 class="toolbar-title">Gotify</h1>
           <span class="toolbar-spacer"></span>
+          <button *ngIf="scroll.scrolled$ | async" mat-icon-button (click)="scroll.scrollToTop()" aria-label="Back to top" title="Back to top"><mat-icon>vertical_align_top</mat-icon></button>
           <button *ngIf="!isPoppedOut()" mat-icon-button (click)="popOut()" title="Open separate window" aria-label="Open separate window"><mat-icon>open_in_new</mat-icon></button>
           <button mat-icon-button (click)="mgmt.toggle()" aria-label="Settings"><mat-icon>settings</mat-icon></button>
         </div>
