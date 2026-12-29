@@ -34,6 +34,18 @@ describe("MessageViewComponent", () => {
       return new Message().deserialize({id, priority, date, message: "body", extras: {}}).setURL("https://gotify.example");
     }
 
+    it("prioritises pinned apps with zero unread, separately by server", () => {
+      const target=bareComponent();
+      target.url="All";
+      (target as any).appPins=[{url:"https://gotify.example",id:7}];
+      (target as any).appNames.set("https://gotify.example:7","Favourite");
+      (target as any).appNames.set("https://other.example:7","Other");
+      target.unreadByServer={"https://other.example":[10]};
+      (target as any).unreadAppsByServer={"https://other.example":{10:7}};
+      expect(target.appFilters().map(a=>[a.label,a.count])).toEqual([["Favourite",0],["Other",1]]);
+      expect(target.isAppPinned({url:"https://other.example",id:7})).toBeFalse();
+    });
+
     it("sorts by date by default and stably by priority then date", () => {
       const target = bareComponent();
       target.viewMessages = [

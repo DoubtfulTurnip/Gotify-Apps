@@ -8,7 +8,7 @@
       <span class="app-filter-icon"><mat-icon aria-hidden="true">apps</mat-icon><span *ngIf="totalUnread()" class="app-count">{{totalUnread()>999?'999+':totalUnread()}}</span></span><span class="app-filter-label">All</span>
     </button>
     <button type="button" class="app-filter" *ngFor="let app of visibleAppFilters();trackBy:trackApp" [attr.aria-pressed]="selectedApp?.key===app.key" (click)="selectApp(app)" [attr.aria-label]="app.label+', '+app.count+' unread'+(url==='All'?' on '+app.url:'')" [title]="app.label+(url==='All'?' · '+app.url:'')">
-      <span class="app-filter-icon"><img *ngIf="app.icon" [src]="app.icon" (error)="forgetAppIcon(app.key)" alt="" referrerpolicy="no-referrer" loading="lazy"><mat-icon *ngIf="!app.icon" aria-hidden="true">notifications</mat-icon><span *ngIf="app.count" class="app-count">{{app.count>999?'999+':app.count}}</span></span><span class="app-filter-label">{{app.label}}</span>
+      <span class="app-filter-icon"><img *ngIf="app.icon" [src]="app.icon" (error)="forgetAppIcon(app.key)" alt="" referrerpolicy="no-referrer" loading="lazy"><mat-icon *ngIf="!app.icon" aria-hidden="true">notifications</mat-icon><span *ngIf="app.count" class="app-count">{{app.count>999?'999+':app.count}}</span></span><span class="app-filter-label"><span *ngIf="isAppPinned(app)" aria-hidden="true">&#9733; </span>{{app.label}}</span>
     </button>
     <button *ngIf="appFilters().length>appLimit()+1" type="button" class="app-filter" [attr.aria-expanded]="showMoreApps" (click)="showMoreApps=!showMoreApps" [attr.aria-label]="showMoreApps?'Show fewer applications':'Show '+(appFilters().length-visibleAppFilters().length)+' more applications'"><span class="app-filter-icon"><mat-icon aria-hidden="true">{{showMoreApps?'expand_less':'more_horiz'}}</mat-icon></span><span class="app-filter-label">{{showMoreApps?'Less':(appFilters().length-visibleAppFilters().length)+' more'}}</span></button>
   </nav>
@@ -25,8 +25,13 @@
     <label class="sort-control" title="Change the order of loaded notifications"><mat-icon aria-hidden="true">sort</mat-icon><select aria-label="Sort notifications" [ngModel]="sortMode" (ngModelChange)="changeSort($event)">
       <option value="date">Newest</option><option value="oldest">Oldest</option><option value="priority">Priority</option><option value="unread">Unread first</option>
     </select></label>
-    <button type="button" class="pinned-control" [attr.aria-pressed]="pinnedOnly" (click)="togglePinned()" [attr.aria-label]="pinnedOnly?'Back to inbox':'Pinned notifications, '+pinnedCount()" [title]="pinnedOnly?'Back to inbox':'View saved notifications'"><mat-icon aria-hidden="true">{{pinnedOnly?'inbox':'push_pin'}}</mat-icon> {{pinnedOnly?'Inbox':'Pinned'}} <span *ngIf="!pinnedOnly&&pinnedCount()">{{pinnedCount()}}</span></button>
+    <button type="button" class="pinned-control" [attr.aria-expanded]="showAppPins" (click)="showAppPins=!showAppPins" aria-label="Manage pinned applications" title="Choose favourite applications"><mat-icon aria-hidden="true">push_pin</mat-icon> Pin apps</button>
     <button type="button" class="inbox-actions" (click)="showInboxActions=!showInboxActions" [attr.aria-expanded]="showInboxActions" aria-label="Inbox actions" title="Inbox actions"><mat-icon aria-hidden="true">more_horiz</mat-icon></button>
+  </div>
+  <div *ngIf="showAppPins" class="more-options app-pin-options" aria-label="Pinned applications">
+    <p>Keep favourite apps in the filter bar even when all messages are read.</p>
+    <button type="button" *ngFor="let app of availableApps(); trackBy:trackApp" class="app-pin-option" [attr.aria-pressed]="isAppPinned(app)" [attr.aria-label]="(isAppPinned(app)?'Unpin ':'Pin ')+app.label+(url==='All'?' on '+app.url:'')" (click)="toggleAppPin(app)"><mat-icon aria-hidden="true">{{isAppPinned(app)?'star':'star_border'}}</mat-icon><span>{{app.label}}</span></button>
+    <p *ngIf="!availableApps().length">No applications available yet.</p>
   </div>
   <p *ngIf="pinFeedback" class="pin-feedback" role="alert">{{pinFeedback}}</p>
   <div *ngIf="showInboxActions" class="more-options">
@@ -68,11 +73,11 @@
           </span>
           <span class="message-right"><span *ngIf="isUnread(message)" class="unread-dot">Unread</span><span *ngIf="display.priority &amp;&amp; priorityTier(message.priority)!=='normal'" class="priority-badge" [class.priority-high]="priorityTier(message.priority)==='high'" [class.priority-urgent]="priorityTier(message.priority)==='urgent'">{{priorityLabel(message.priority)}}</span><mat-icon>{{isExpanded(message)?'expand_less':'expand_more'}}</mat-icon></span>
         </button>
-        <button class="pin-button" type="button" [attr.aria-pressed]="isPinned(message)" [disabled]="pinBusy(message)" [attr.aria-label]="isPinned(message)?'Unpin notification':'Pin notification'" [title]="isPinned(message)?'Unpin notification':'Pin notification'" (click)="setMessagePin(message,!isPinned(message))"><mat-icon aria-hidden="true">push_pin</mat-icon></button>
+
         </div>
         <div *ngIf="isExpanded(message)" class="message-detail">
           <div *ngIf="message.isMarkdown(); else plainMessage" class="msg-content" [innerHTML]="message.message | markdown:mediaLoaded(message)"></div>
-          <ng-template #plainMessage><div class="msg-content plain-message">{{message.message}}</div></ng-template>
+          <ng-template #plainMessage><div class="msg-content plain-message" [innerHTML]="message.message | markdown:false:true"></div></ng-template>
           <div *ngIf="hasRemoteMedia(message) && !mediaLoaded(message)" class="image-consent">
             <span>Images are hidden for privacy.</span>
             <button type="button" mat-stroked-button (click)="loadMedia(message)"><mat-icon>image</mat-icon> Load images</button>

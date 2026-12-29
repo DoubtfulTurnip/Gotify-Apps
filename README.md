@@ -38,7 +38,7 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 
 - **Simple inbox**: newest messages first, expandable details, and a compact application bar with live unread counts.
 - **One-click unread management**: mark all notifications read, or select an application and mark its unread messages read, including older messages not loaded on screen. Nothing is deleted.
-- **Remembered sorting and pins**: sort by newest, oldest, priority or unread first; your choice is kept on this device. Pin important notifications and open the compact Pinned view, even when they are outside the loaded inbox.
+- **Remembered sorting and pins**: sort by newest, oldest, priority or unread first; your choice is kept on this device. Pin favourite applications to keep them in the filter bar even when there are no unread messages.
 - **Display options**: manage optional search and filters, priority emphasis, application grouping, quick actions and hidden previews from the Settings drawer. These are off by default.
 - **Reliable notifications**: automatically reconnects after losing the live stream and checks for missed messages in the background every minute while the browser is running. The badge and unread IDs survive restarts, without storing message content.
 - **Secure setup**: access is granted to the selected server, not every website. Separate message-access and real-time connection checks; exact, copyable server configuration where needed.
@@ -85,11 +85,11 @@ When a live stream drops, the extension retries with increasing delays (capped a
 
 Opening the inbox alone does not clear the badge. **All** shows the complete inbox. Select an application icon to filter its messages, and choose **Mark app read** to clear that application's unread count. **Mark all read** clears all unread notifications for the current server selection, including those not loaded on screen. Newly arriving notifications remain unread. This never deletes messages from Gotify. Unread state is local to this browser profile; existing unread counts are retained on upgrade, while application details for older notifications are recovered in bounded batches.
 
-Pinned notifications store only the server and message ID locally, and are fetched when you open **Pinned**. Pinning or unpinning does not mark a message read or delete it. [View the Pinned inbox](docs/images/pinned.png). Pins remain available while the original notification exists on Gotify; they do not override the server's deletion or retention rules. Sorting applies to notifications currently loaded and is remembered across popup and detached-window sessions.
+Pinned applications store only server and application IDs in this browser profile. Use **Pin apps** to pin or unpin without changing unread state. Previous message pins are preserved but no longer displayed. [View the pinned application controls](docs/images/pinned.png). Sorting applies to notifications currently loaded and is remembered across popup and detached-window sessions.
 
 ## Markdown
 
-Send messages with the Gotify extra `client::display.contentType` set to `text/markdown`. Markdown, code, links and the Gotify notification image extras are supported. Remote message images are click-to-load by default. To load images automatically when opening a notification, select **Settings → Privacy and images → Load images automatically**. Your choice is saved in this browser profile only; collapsed messages do not fetch their images. External image hosts may learn when an image is requested. Turn the setting off at any time to restore click-to-load. The extension never forwards your Gotify client token to image hosts.
+Send messages with the Gotify extra `client::display.contentType` set to `text/markdown`. Markdown, code, plain HTTP(S) links and the Gotify notification image extras are supported. Remote message images are click-to-load by default. To load images automatically when opening a notification, select **Settings → Privacy and images → Load images automatically**. Your choice is saved in this browser profile only; collapsed messages do not fetch their images. External image hosts may learn when an image is requested. Turn the setting off at any time to restore click-to-load. The extension never forwards your Gotify client token to image hosts.
 
 ## Building from source
 

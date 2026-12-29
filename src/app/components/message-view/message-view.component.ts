@@ -14,7 +14,7 @@ import {ScrollService} from "../../services/scroll.service";
 import {SocketService} from "../../services/socket.service";
 
 import {DisplayOptions, DisplayPreferencesService, loadDisplayOptions, SortMode} from "../../services/display-preferences.service";
-import {MAX_PINS,PinRef,pinKey} from "../../classes/pins";
+import {MAX_PINS,PinRef,pinKey,restorePins,setPin} from "../../classes/pins";
 export {loadDisplayOptions, persistDisplayOptions} from "../../services/display-preferences.service";
 
 @Component({
@@ -28,6 +28,25 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   public showMoreApps = false;
   public pinnedOnly=false;
   public showInboxActions=false;
+  public showAppPins=false;
+  private appPins:PinRef[]=this.readAppPins();
+  private readAppPins():PinRef[]{try{return restorePins(JSON.parse(localStorage.getItem("gotify-pinned-apps-v1")||"[]"));}catch{return [];}}
+  @HostListener("window:storage",["$event"])
+  public syncAppPins(event:StorageEvent):void {if(event.key==="gotify-pinned-apps-v1"||event.key===null){this.appPins=this.readAppPins();this.cdr.markForCheck();}}
+  public isAppPinned(app:PinRef):boolean{return this.appPins.some(p=>p.url===app.url&&p.id===app.id);}
+  public toggleAppPin(app:PinRef):void{
+    try {
+      const next=setPin(this.readAppPins(),app,!this.isAppPinned(app));
+      if(!next)throw new Error();
+      localStorage.setItem("gotify-pinned-apps-v1",JSON.stringify(next));this.appPins=next;this.pinFeedback="";
+    }catch{this.pinFeedback="Could not save pinned application. Try again.";}
+  }
+  public availableApps():{key:string;url:string;id:number;label:string}[]{
+    const apps=new Map<string,{key:string;url:string;id:number;label:string}>();
+    for(const [key,label] of this.appNames){const i=key.lastIndexOf(":"),url=key.slice(0,i),id=Number(key.slice(i+1));if(this.url==="All"||url===this.url)apps.set(key,{key,url,id,label});}
+    for(const p of this.appPins){const key=p.url+":"+p.id;if((this.url==="All"||p.url===this.url)&&!apps.has(key))apps.set(key,{...p,key,label:"Application "+p.id});}
+    return [...apps.values()].sort((a,b)=>a.label.localeCompare(b.label)||a.url.localeCompare(b.url)||a.id-b.id);
+  }
   public pinLoading=false;
   public pinFailed=false;
   public pinFeedback="";
@@ -452,8 +471,13 @@ export class MessageViewComponent implements OnInit, OnDestroy {
       if (!groups.has(key)) groups.set(key,{key,url,id:appid,label:this.appNames.get(key)||"Application "+appid,icon:this.appIcons.get(key)||null,count:0});
       groups.get(key).count++;
     }
+    for(const p of this.appPins){
+      if(this.url!=="All"&&p.url!==this.url)continue;
+      const key=p.url+":"+p.id;
+      if(this.appNames.has(key)&&!groups.has(key))groups.set(key,{key,url:p.url,id:p.id,label:this.appNames.get(key),icon:this.appIcons.get(key)||null,count:0});
+    }
     if (this.selectedApp && !groups.has(this.selectedApp.key)) groups.set(this.selectedApp.key,{...this.selectedApp,count:0});
-    return [...groups.values()].sort((a,b)=>a.label.localeCompare(b.label)||a.url.localeCompare(b.url)||a.id-b.id);
+    return [...groups.values()].sort((a,b)=>Number(this.isAppPinned(b))-Number(this.isAppPinned(a))||a.label.localeCompare(b.label)||a.url.localeCompare(b.url)||a.id-b.id);
   }
   public appLimit(): number {
     return Math.max(3,Math.floor((Math.min(window.innerWidth,820)-34)/64)-2);

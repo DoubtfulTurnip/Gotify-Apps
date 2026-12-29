@@ -22,8 +22,9 @@ messages = [{
     "message": "All checks passed." if i != 2 else "Example notification with a long identifier " + "abcdefghij" * 40,
     "extras": {},
 } for i in range(1, 13)]
-messages[2]["message"] = "Safe **bold** text. [bad](javascript:alert(1)) <img src=x onerror=alert(1)> ![blocked](https://media.example/image.png)"
+messages[2]["message"] = "Safe **bold** text. https://example.com/bare_link. [Link](https://example.com/my_path?a=1&b=2) [Run `build`](https://example.com/log) [bad](javascript:alert(1)) <img src=x onerror=alert(1)> [![blocked](https://media.example/image.png)](https://example.com/details)"
 messages[2]["extras"] = {"client::display": {"contentType": "text/markdown"}}
+messages[0]["message"] = "Plain link https://example.com/first_path."
 messages[3]["extras"] = {"client::notification": {"bigImageUrl":"https://media.example/attachment.png"}}
 storage = {"connections": [{"url": SERVER, "token": "fixture-only", "deliveryMode": "live"}],
            "deliveryStatus": {SERVER: {"state": "live", "unread": [1, 2, 3]}}, "theme": "dark"}
@@ -125,6 +126,10 @@ with sync_playwright() as p:
             page.locator("mat-sidenav.mat-drawer-opened").wait_for(state="detached")
             page.wait_for_timeout(350)
             check(page,label+"-filters",True)
+            page.locator(".message-summary").first.click()
+            expect(page.locator(".msg-content a[href='https://example.com/first_path']")).to_be_visible()
+            check(page,label+"-plain-link",True)
+            page.locator(".message-summary").first.click()
             page.locator(".message-summary").nth(1).click()
             page.locator(".message-detail").wait_for()
             page.get_by_text("Message actions",exact=True).click()
@@ -138,6 +143,9 @@ with sync_playwright() as p:
             message=page.locator(".msg-content").first
             message.wait_for()
             assert message.locator("strong").inner_text()=="bold"
+            expect(message.locator("a[href='https://example.com/bare_link']")).to_be_visible()
+            expect(message.locator("a[href='https://example.com/my_path?a=1&b=2']")).to_be_visible()
+            expect(message.locator("a[href='https://example.com/log'] code")).to_have_text("build")
             assert message.locator("img,script,[onerror],[onclick],a[href^='javascript:']").count()==0
             assert "Remote image blocked" in message.inner_text()
             assert not image_requests, "Remote image fetched before consent"
@@ -149,6 +157,7 @@ with sync_playwright() as p:
             page.locator("mat-sidenav.mat-drawer-opened").wait_for(state="detached")
             page.wait_for_timeout(350)
             page.locator(".msg-content img").wait_for()
+            expect(message.locator("a[href='https://example.com/details'] img")).to_be_visible()
             page.locator(".msg-content img").scroll_into_view_if_needed()
             page.wait_for_function("document.querySelector('.msg-content img').naturalWidth > 0")
             assert image_requests
@@ -286,18 +295,12 @@ Object.defineProperty(window,'chrome',{configurable:true,value:{
         expect(page.locator(".message-row .meta-line > span:first-child")).to_have_text(["Security"]*10)
         check(page,label+"-selected",True)
         if width==400:
-            old_row=page.locator(".message-row").filter(has=page.get_by_text("Alert 5",exact=True))
-            page.evaluate("window.failPin=true")
-            old_row.get_by_role("button",name="Pin notification",exact=True).click()
-            expect(page.get_by_role("button",name="Back to top",exact=True)).to_be_visible()
-            expect(page.get_by_role("button",name="Pinned notifications, 0")).to_be_visible()
-            expect(page.get_by_role("alert")).to_have_text("Could not save pin. Try again.")
-            page.evaluate("window.failPin=false")
-            old_row.get_by_role("button",name="Pin notification",exact=True).click()
-            expect(old_row.get_by_role("button",name="Unpin notification",exact=True)).to_have_attribute("aria-pressed","true")
-            expect(page.get_by_role("button",name="Pinned notifications, 1")).to_be_visible()
-            expect(page.get_by_role("button",name="All applications, 64 unread")).to_be_visible()
-            page.get_by_role("button",name="Back to top",exact=True).click()
+            page.get_by_role("button",name="Manage pinned applications").click()
+            page.get_by_role("button",name="Pin Security").click()
+            expect(page.get_by_role("button",name="Unpin Security")).to_have_attribute("aria-pressed","true")
+            page.locator(".app-pin-options").evaluate("e=>e.scrollTop=0")
+            check(page,label+"-app-pins",True)
+            page.get_by_role("button",name="Manage pinned applications").click()
         page.get_by_role("button",name="Mark all Security notifications as read").click()
         expect(page.get_by_role("button",name="All applications, 54 unread")).to_be_visible()
         expect(page.get_by_role("button",name="Security, 0 unread")).to_have_attribute("aria-pressed","true")
@@ -325,24 +328,14 @@ Object.defineProperty(window,'chrome',{configurable:true,value:{
             detached.get_by_role("combobox",name="Sort notifications").select_option("priority")
             expect(page.get_by_role("combobox",name="Sort notifications")).to_have_value("priority")
             detached.close()
-            expect(page.get_by_role("button",name="Pinned notifications, 1")).to_be_visible()
-            page.get_by_role("button",name="Pinned notifications, 1").click()
-            expect(page.locator(".message-row")).to_have_count(1)
-            expect(page.get_by_text("Alert 5",exact=True)).to_be_visible()
-            # Pin is retrieved from the server beyond the initial ten rows.
-            check(page,label+"-pinned",True)
-            page.get_by_role("button",name="Back to inbox",exact=True).click()
-            # Deleted pinned message must never resolve to the next older ID.
-            removed=next(m for m in many if m["id"]==5)
-            many.remove(removed)
-            page.get_by_role("button",name="Pinned notifications, 1").click()
-            expect(page.get_by_text("Notification no longer available")).to_be_visible()
-            expect(page.locator(".message-row")).to_have_count(0)
-            page.get_by_role("button",name="Unpin",exact=True).click()
-            expect(page.get_by_role("heading",name="No pinned notifications")).to_be_visible()
-            many.append(removed);many.sort(key=lambda m:m["id"],reverse=True)
-            page.get_by_role("button",name="Back to inbox",exact=True).click()
-            expect(page.get_by_role("button",name="Pinned notifications, 0")).to_be_visible()
+            expect(page.get_by_role("button",name="Security, 0 unread")).to_be_visible()
+            page.get_by_role("button",name="Security, 0 unread").click()
+            expect(page.get_by_role("heading",name="Security")).to_be_visible()
+            page.get_by_role("button",name="All applications, 0 unread").click()
+            page.get_by_role("button",name="Manage pinned applications").click()
+            page.get_by_role("button",name="Unpin Security").click()
+            expect(page.get_by_role("button",name="Pin Security")).to_have_attribute("aria-pressed","false")
+            page.get_by_role("button",name="Manage pinned applications").click()
             page.get_by_role("button",name="Settings",exact=True).click()
             page.get_by_role("button",name="Light mode",exact=False).click()
             page.get_by_role("button",name="Close settings",exact=True).click()
