@@ -1,8 +1,28 @@
-import {freshRecord,markRecordRead,observeId,permissionPattern,reconcileRecord,restoreRecord} from "./delivery-state";
+import {freshRecord,markRecordRead,markRecordsRead,backfillUnreadApps,publicStatus,observeId,permissionPattern,reconcileRecord,restoreRecord} from "./delivery-state";
 
 describe("delivery reconciliation", () => {
   const host = "https://gotify.example";
   const page = (ids: number[], since = 0) => ({messages: ids.map(id => ({id, title:"Fixture"})), paging:{since}});
+  it("persists app counters, upgrades legacy unread and clears only the requested snapshot", async()=>{
+    const r=restoreRecord({cursor:65,seen:[],unread:Array.from({length:64},(_,i)=>i+1)});
+    await backfillUnreadApps(r,async before=>({messages:Array.from({length:Math.min(before-1,32)},(_,i)=>({id:before-1-i,appid:(before-1-i)%2+1})),paging:{since:before>33?before-32:0}}),()=>true,3);
+    expect(Object.keys(r.unreadApps).length).toBe(64);
+    const snapshot=[...r.unread];
+    observeId(r,66,3);
+    markRecordsRead(r,snapshot);
+    const restored=restoreRecord(JSON.parse(JSON.stringify(r)));
+    expect(restored.unread).toEqual([66]);
+    expect(publicStatus(new Map([[host,restored]]))[host].unreadApps).toEqual({66:3});
+    expect(observeId(restored,66,3)).toBeFalse();
+  });
+  it("retains unknown legacy IDs if history no longer contains them",async()=>{
+    const r=restoreRecord({cursor:10,seen:[],unread:[2,3]});
+    await backfillUnreadApps(r,async()=>({messages:[{id:3,appid:7}],paging:{since:0}}),()=>true);
+    expect(r.unread).toEqual([2,3]);
+    expect(r.unreadApps).toEqual({3:7});
+    expect(r.unreadLookupBefore).toBe(0);
+    markRecordsRead(r,[2,3]);expect(r.unread).toEqual([]);
+  });
   it("establishes a baseline without marking historical messages unread", async () => {
     const r = freshRecord();
     observeId(r, 10);

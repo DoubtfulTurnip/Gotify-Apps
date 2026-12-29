@@ -41,6 +41,11 @@ export class FilterService {
     return from(this.applicationFiltered.entries());
   }
 
+  public resetApplications(): void {
+    for (const app of this.applicationFiltered.keys()) this.applicationFiltered.set(app,true);
+    this.changed$.next(undefined);
+  }
+
   public toggle(key: Application) {
     this.applicationFiltered.set(key, !this.applicationFiltered.get(key));
     this.changed$.next(undefined);

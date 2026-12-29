@@ -1,5 +1,5 @@
 import {Message} from "../models/message.model";
-import {ConnectionConfig,DeliveryRecord,DeliveryRecordMap,DeliveryStatusMap,freshRecord,markRecordRead,observeId,permissionPattern,publicStatus,reconcileRecord,restoreRecord} from "./delivery-state";
+import {ConnectionConfig,DeliveryRecord,DeliveryRecordMap,DeliveryStatusMap,freshRecord,markRecordRead,markRecordsRead,backfillUnreadApps,observeId,permissionPattern,publicStatus,reconcileRecord,restoreRecord} from "./delivery-state";
 
 export interface DeliveryDependencies {
   permitted(url: string): Promise<boolean>;
@@ -61,11 +61,20 @@ export class DeliveryManager {
     for (const s of this.sessions.values()) { if(force||s.record.state!=="auth")void this.tick(s); }
   }
 
-  public markRead(url: string, id?: number): void {
+  public markRead(url: string, id?: number): boolean {
     const s = this.sessions.get(url);
     if (s && (id === undefined || Number.isSafeInteger(id))) {
-      markRecordRead(s.record,id); this.publish();
+      markRecordRead(s.record,id); this.publish(); return true;
     }
+    return false;
+  }
+
+  public markReadMany(groups: {url:string; ids:number[]}[]): boolean {
+    if (!Array.isArray(groups) || !groups.length || groups.some(g=>!g || typeof g.url!=="string" ||
+      !this.sessions.has(g.url) || !Array.isArray(g.ids) || g.ids.some(id=>!Number.isSafeInteger(id)||id<=0))) return false;
+    for (const g of groups) markRecordsRead(this.sessions.get(g.url).record,g.ids);
+    this.publish();
+    return true;
   }
 
   private alive(s:Session): boolean { return this.sessions.get(s.config.url) === s; }
@@ -86,7 +95,7 @@ export class DeliveryManager {
   private publish():void {
     const records = new Map([...this.sessions].map(([url,s])=>[url,s.record]));
     const snapshot=Object.fromEntries([...records].map(([url,r])=>[url,{
-      ...r, unread:[...r.unread], seen:[...r.seen],
+      ...r, unread:[...r.unread], seen:[...r.seen], unreadApps:{...r.unreadApps},
     }]));
     this.deps.publish(snapshot,publicStatus(records));
   }
@@ -122,7 +131,7 @@ export class DeliveryManager {
       try {
         const data=JSON.parse(event.data);
         if (!data || !Number.isSafeInteger(data.id) || data.id<=0) {return;}
-        if (observeId(s.record,data.id)) {
+        if (observeId(s.record,data.id,data.appid)) {
           this.publish(); this.deps.deliver(new Message().deserialize(data).setURL(s.config.url));
         }
       } catch { /* never expose malformed payloads or connection secrets */ }
@@ -145,6 +154,11 @@ export class DeliveryManager {
       const result=await reconcileRecord(s.record,s.config.url,
         before=>this.deps.getPage(s.config,before,s.abort.signal),5,()=>this.alive(s),m=>this.deps.deliver(m));
       if (!this.alive(s)) {return;}
+      if (result.complete) {
+        try { await backfillUnreadApps(s.record,before=>this.deps.getPage(s.config,before,s.abort.signal),()=>this.alive(s)); }
+        catch { /* Legacy metadata is optional; do not turn a healthy connection offline. */ }
+        if (!this.alive(s)) return;
+      }
 
       if (!result.complete) {s.record.state="backlog";}
       else {s.record.state=s.socket?.readyState===1?"live":"polling";}

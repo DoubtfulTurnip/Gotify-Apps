@@ -23,6 +23,13 @@ describe("SocketService", () => {
     get.and.callFake(((_keys: unknown, cb: any) => cb({connections:[]})) as any);
     expect(await service.close(url)).toBeTrue();
   });
+  it("reports failed bulk persistence instead of pretending to clear unread",async()=>{
+    const service=TestBed.inject(SocketService);
+    const send=spyOn(chrome.runtime,"sendMessage").and.callFake(((_request:unknown, cb:any)=>cb({ok:false})) as any);
+    const groups=[{url,ids:[1,2]}];
+    expect(await service.markReadMany(groups)).toBeFalse();
+    expect(send.calls.mostRecent().args[0] as any).toEqual({kind:"gotify-read-many",groups});
+  });
   it("should be created", () => {
     const service: SocketService = TestBed.inject(SocketService);
     expect(service).toBeTruthy();

@@ -2,7 +2,18 @@
 .inbox { display:flex; flex-direction:column; gap:6px; color:var(--text-primary); }
 .inbox-heading { display:flex; flex-wrap:wrap; gap:4px 8px; justify-content:space-between; align-items:center; padding:0 2px; }
 .inbox-heading button { font-size:12px; white-space:normal; max-width:100%; }
-.inbox-heading h2 { font-size:20px; letter-spacing:-.025em; margin:0; font-weight:650; color:var(--text-emphasis); }
+.inbox-heading h2 { flex:1;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:20px; letter-spacing:-.025em; margin:0; font-weight:650; color:var(--text-emphasis); }
+.app-filter-bar { display:flex;flex-wrap:wrap;gap:5px;min-width:0;padding:4px;background:var(--surface-card);border:1px solid var(--divider-color);border-radius:10px; }
+.app-filter { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:44px;flex:1 1 48px;max-width:92px;min-height:54px;padding:5px 3px;border:1px solid transparent;border-radius:8px;color:var(--text-secondary-strong);background:transparent; }
+.app-filter:hover { background:var(--primary-color-alpha-04); }
+.app-filter[aria-pressed=true] { color:var(--primary-color);background:var(--primary-color-alpha-04);border-color:var(--primary-color);font-weight:700; }
+.app-filter:focus-visible { outline:2px solid var(--primary-color);outline-offset:1px; }
+.app-filter-icon { position:relative;display:grid;place-items:center;width:28px;height:28px; }
+.app-filter-icon img { width:28px;height:28px;object-fit:contain;border-radius:6px; }
+.app-filter-icon mat-icon { width:24px;height:24px;font-size:24px; }
+.app-count { position:absolute;top:-5px;right:-9px;min-width:18px;max-width:40px;padding:2px 4px;box-sizing:border-box;border-radius:10px;background:var(--primary-color);color:var(--surface-card);font-size:10px;font-weight:750;line-height:12px;white-space:nowrap;border:1px solid var(--surface-card); }
+.app-filter-label { display:block;width:100%;font-size:11px;line-height:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden; }
+.app-filter-help { font-size:11px;margin:0 3px;color:var(--text-secondary-strong); }
 .filter-bar { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr); gap:3px; padding:3px; background:var(--divider-color); border-radius:9px; }
 button { cursor:pointer; }
 .filter-bar button { min-height:34px; border:0; border-radius:7px; color:var(--text-secondary-strong); background:transparent; font-size:12px; }
