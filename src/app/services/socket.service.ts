@@ -78,7 +78,8 @@ export class SocketService {
   }
   public getSocket(url:string){return this.socketsMap.get(url);}
   public getNumConnections(){return this.socketsMap.size;}
-  public markRead(url:string,id?:number):void{void this.send({kind:"gotify-read",url,id});}
+  public markRead(url:string,id?:number):Promise<boolean>{return this.send({kind:"gotify-read",url,id});}
+  public markReadMany(groups:{url:string;ids:number[]}[]):Promise<boolean>{return this.send({kind:"gotify-read-many",groups});}
   public refresh():void{void this.send({kind:"gotify-refresh"});}
   public requestPermission(url:string):Promise<boolean>{
     const pattern=permissionPattern(url);

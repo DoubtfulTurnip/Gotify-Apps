@@ -18,7 +18,7 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 
 | Compact inbox | Image and privacy settings | Secure setup |
 | :---: | :---: | :---: |
-| <img src="docs/images/inbox.png" width="320" alt="Compact dark notification inbox with unread indicators"> | <img src="docs/images/settings.png" width="320" alt="Device-local automatic image loading in settings"> | <img src="docs/images/setup.png" width="320" alt="First-run connection form with server address and masked client token"> |
+| <img src="docs/images/inbox.png" width="320" alt="Compact dark notification inbox with application filters and unread counts"> | <img src="docs/images/settings.png" width="320" alt="Device-local automatic image loading in settings"> | <img src="docs/images/setup.png" width="320" alt="First-run connection form with server address and masked client token"> |
 
 *Screenshots use synthetic messages and an example server.*
 
@@ -36,7 +36,8 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 
 ## Features
 
-- **Simple inbox**: newest messages first, app icons, unread counts and expandable details.
+- **Simple inbox**: newest messages first, expandable details, and a compact application bar with live unread counts.
+- **One-click unread management**: mark all notifications read, or select an application and mark its unread messages read, including older messages not loaded on screen. Nothing is deleted.
 - **Display options**: manage optional search and filters, priority emphasis, application grouping, quick actions and hidden previews from the Settings drawer. These are off by default.
 - **Reliable notifications**: automatically reconnects after losing the live stream and checks for missed messages in the background every minute while the browser is running. The badge and unread IDs survive restarts, without storing message content.
 - **Secure setup**: access is granted to the selected server, not every website. Separate message-access and real-time connection checks; exact, copyable server configuration where needed.
@@ -81,7 +82,7 @@ The extension uses token-authenticated requests, rejects unexpected HTTP redirec
 
 When a live stream drops, the extension retries with increasing delays (capped at one minute) and uses the same authenticated REST checks to reconcile missed message IDs. Catch-up continues over multiple bounded batches. When the browser is closed, it cannot receive notifications; it catches up after the next startup. An existing server's first successful synchronisation establishes a baseline rather than marking all historical messages unread.
 
-Opening the inbox alone does not clear the badge. Expand or explicitly mark messages read; unread counts are local to this browser profile. The extension cannot recover messages already deleted by the server.
+Opening the inbox alone does not clear the badge. **All** shows the complete inbox. Select an application icon to filter its messages, and choose **Mark app read** to clear that application's unread count. **Mark all read** clears all unread notifications for the current server selection, including those not loaded on screen. Newly arriving notifications remain unread. This never deletes messages from Gotify. Unread state is local to this browser profile; existing unread counts are retained on upgrade, while application details for older notifications are recovered in bounded batches.
 
 ## Markdown
 

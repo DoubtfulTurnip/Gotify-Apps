@@ -7,7 +7,7 @@ const STATUS_KEY="deliveryStatus";
 const ALARM="gotify-reconcile";
 let configurations:ConnectionConfig[]=[];
 let started=false;
-let storageQueue=Promise.resolve();
+let storageQueue=Promise.resolve(true);
 let configQueue=Promise.resolve();
 
 function readStorage(keys:string[]):Promise<Record<string,any>> {
@@ -54,7 +54,8 @@ const manager=new DeliveryManager({
         // Status still exposes unsaved/catch-up state through the badge.
         // Retry the fresh snapshot on the next alarm; no secrets in logs.
       }
-    }).catch(()=>badge(status,true));
+      return ok;
+    }).catch(()=>{badge(status,true);return false;});
   },
   deliver:message=>{
     chrome.runtime.sendMessage({kind:"gotify-delivery",message},()=>{void chrome.runtime.lastError;});
@@ -107,7 +108,12 @@ chrome.runtime.onMessage.addListener((request,sender,reply)=>{
       return true;
     }
     case "gotify-read":
-      void initialised.then(()=>manager.markRead(request.url,request.id));break;
+    case "gotify-read-many":
+      void initialised.then(async()=>{
+        const accepted=request.kind==="gotify-read-many" ? manager.markReadMany(request.groups) : manager.markRead(request.url,request.id);
+        return accepted && await storageQueue;
+      }).then(ok=>reply({ok}),()=>reply({ok:false}));
+      return true;
     case "gotify-refresh":
       void initialised.then(()=>manager.refresh(true));break;
   }

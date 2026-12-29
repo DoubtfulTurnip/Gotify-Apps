@@ -1,7 +1,18 @@
 <section class="inbox" aria-label="Notifications">
   <div class="inbox-heading">
-    <h2>Inbox</h2><button type="button" mat-stroked-button [disabled]="!hasUnreadShown()" (click)="markVisibleRead()">Mark shown as read</button>
+    <h2 [title]="selectedApp?.label">{{selectedApp ? selectedApp.label : 'Inbox'}}</h2>
+    <button type="button" mat-stroked-button [disabled]="markingRead || !markScopeCount()" (click)="markScopeRead()" [attr.aria-label]="selectedApp ? 'Mark all '+selectedApp.label+' notifications as read' : 'Mark all notifications as read'"><mat-icon aria-hidden="true">done_all</mat-icon> {{markingRead ? 'Saving…' : (selectedApp ? 'Mark app read' : 'Mark all read')}}</button>
   </div>
+  <nav class="app-filter-bar" aria-label="Filter by application">
+    <button type="button" class="app-filter" [attr.aria-pressed]="!selectedApp" (click)="selectApp(null)" [attr.aria-label]="'All applications, '+totalUnread()+' unread'" title="All applications">
+      <span class="app-filter-icon"><mat-icon aria-hidden="true">apps</mat-icon><span *ngIf="totalUnread()" class="app-count">{{totalUnread()>999?'999+':totalUnread()}}</span></span><span class="app-filter-label">All</span>
+    </button>
+    <button type="button" class="app-filter" *ngFor="let app of visibleAppFilters();trackBy:trackApp" [attr.aria-pressed]="selectedApp?.key===app.key" (click)="selectApp(app)" [attr.aria-label]="app.label+', '+app.count+' unread'+(url==='All'?' on '+app.url:'')" [title]="app.label+(url==='All'?' · '+app.url:'')">
+      <span class="app-filter-icon"><img *ngIf="app.icon" [src]="app.icon" (error)="forgetAppIcon(app.key)" alt="" referrerpolicy="no-referrer" loading="lazy"><mat-icon *ngIf="!app.icon" aria-hidden="true">notifications</mat-icon><span *ngIf="app.count" class="app-count">{{app.count>999?'999+':app.count}}</span></span><span class="app-filter-label">{{app.label}}</span>
+    </button>
+    <button *ngIf="appFilters().length>appLimit()+1" type="button" class="app-filter" [attr.aria-expanded]="showMoreApps" (click)="showMoreApps=!showMoreApps" [attr.aria-label]="showMoreApps?'Show fewer applications':'Show '+(appFilters().length-visibleAppFilters().length)+' more applications'"><span class="app-filter-icon"><mat-icon aria-hidden="true">{{showMoreApps?'expand_less':'more_horiz'}}</mat-icon></span><span class="app-filter-label">{{showMoreApps?'Less':(appFilters().length-visibleAppFilters().length)+' more'}}</span></button>
+  </nav>
+  <p *ngIf="unknownUnread()" class="app-filter-help">{{unknownUnread()}} unread awaiting app details. Mark all read includes these.</p>
   <div *ngIf="display.filters" class="filter-bar" aria-label="Inbox filter">
     <button type="button" [attr.aria-pressed]="inboxFilter === 'all'" (click)="inboxFilter='all'">All</button>
     <button type="button" [attr.aria-pressed]="inboxFilter === 'unread'" (click)="inboxFilter='unread'">Unread</button>

@@ -37,6 +37,22 @@ describe("background delivery manager",()=>{
     expect(t.delivered).toEqual([4,6,5]);
     t.manager.markRead(url,6);expect(t.status[url].unread).toEqual([4,5]);
   });
+  it("bulk marks an entire 64-message snapshot, preserving new arrivals and other servers",async()=>{
+    const t=setup(); const other="https://other.example";
+    const ids=Array.from({length:64},(_,i)=>i+1);
+    t.manager.replaceConnections([config,{...config,url:other}],{
+      [url]:{cursor:64,seen:[],unread:ids,state:"offline",unreadApps:Object.fromEntries(ids.map(id=>[id,1]))},
+      [other]:{cursor:64,seen:[],unread:[1],state:"offline",unreadApps:{1:2}}
+    });
+    await flush();
+    t.sockets[0].onmessage({data:JSON.stringify({id:65,appid:3})});
+    expect(t.manager.markReadMany([{url,ids}])).toBeTrue();
+    expect(t.status[url].unread).toEqual([65]);
+    expect(t.status[url].unreadApps).toEqual({65:3});
+    expect(t.status[other].unread).toEqual([1]);
+    expect(t.manager.markReadMany([{url,ids:[65]},{url:"https://missing.example",ids:[1]}])).toBeFalse();
+    expect(t.status[url].unread).toEqual([65]);
+  });
   it("honours polling selection, persists unread across restart, and never starts a stream",async()=>{
     const t=setup();t.manager.replaceConnections([{...config,deliveryMode:"poll"}],{[url]:{cursor:2,seen:[],unread:[2],state:"offline"}});
     await flush();expect(t.sockets.length).toBe(0);expect(t.status[url].state).toBe("polling");

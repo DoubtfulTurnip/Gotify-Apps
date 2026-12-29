@@ -97,6 +97,35 @@ describe("MessageViewComponent", () => {
       target.groupByApp = true;
       expect(target.groups().length).toBe(2);
     });
+    it("counts all persisted unread including unloaded rows and sends one exact per-app snapshot",async()=>{
+      const target=bareComponent();
+      target.url="All";target.messages=[];target.viewMessages=[];
+      const url="https://gotify.example", other="https://other.example";
+      target.unreadByServer={[url]:Array.from({length:64},(_,i)=>i+1),[other]:[1]};
+      (target as any).unreadAppsByServer={[url]:Object.fromEntries(Array.from({length:64},(_,i)=>[i+1,i%2+1])),[other]:{1:1}};
+      const sent=jasmine.createSpy().and.returnValue(Promise.resolve(true));
+      (target as any).sockets={markReadMany:sent};(target as any).cdr={markForCheck:()=>{}};
+      expect(target.totalUnread()).toBe(65);expect(target.appFilters().length).toBe(3);
+      target.selectedApp=target.appFilters().find(app=>app.url===url&&app.id===1);
+      expect(target.markScopeCount()).toBe(32);
+      await target.markScopeRead();
+      expect(sent).toHaveBeenCalledOnceWith([{url,ids:Array.from({length:32},(_,i)=>i*2+1)}]);
+      target.selectedApp=null;
+      await target.markScopeRead();
+      expect(sent.calls.mostRecent().args[0]).toEqual([{url,ids:target.unreadByServer[url]},{url:other,ids:[1]}]);
+    });
+    it("selecting an app or All resets hidden legacy drawer selections",()=>{
+      const target=bareComponent(),url="https://gotify.example";
+      target.url=url;target.messages=[];
+      const old=message(1,0,"2024-01-01T00:00:00Z");old.appid=3;target.messages=[old];
+      const legacy=new Map([[{id:3},false]]);
+      const reset=jasmine.createSpy().and.callFake(()=>{for(const app of legacy.keys())legacy.set(app,true);});
+      (target as any).filterService={applicationFiltered:legacy,resetApplications:reset};
+      (target as any).appPaging.set(url+":3",0);
+      const app={key:url+":3",url,id:3,label:"App",count:1,icon:null};
+      target.selectApp(app);expect(target.sortedMessages()).toEqual([old]);expect(reset).toHaveBeenCalled();
+      target.selectApp(null);expect(target.sortedMessages()).toEqual([old]);
+    });
     it("keeps remote media blocked until opted in for that message", () => {
       const target = bareComponent();
       const first = message(1, 0, "2024-01-01T00:00:00Z");

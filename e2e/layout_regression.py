@@ -70,7 +70,7 @@ def bounds(page):
     return page.evaluate("""() => {
       const edge = document.documentElement.clientWidth;
       const sels = ['.topbar','.status-bar','.location','.status','.count','button[aria-label="Settings"]',
-        'button[aria-label="Refresh notifications"]','.inbox-heading','.inbox-heading button',
+        'button[aria-label="Refresh notifications"]','.inbox-heading','.inbox-heading button','.app-filter-bar','.app-filter',
         '.more-options','.options-grid select','.options-grid input','.message-actions button','.message-detail','.msg-content','.setup input','.setup select','.setup button','.mat-mdc-dialog-surface','.mat-mdc-dialog-actions button','.message-row','.message-summary','.message-right','.time','.msg-title','.preview'];
       const outside = sels.flatMap(s=>Array.from(document.querySelectorAll(s))
         .filter(e=>e.getClientRects().length && !e.closest("details:not([open]) :not(summary)"))
@@ -96,7 +96,7 @@ def check(page, label, screenshot=False):
 
 with sync_playwright() as p:
     browser = getattr(p, engine).launch(headless=True, **({"executable_path":executable} if executable else {}))
-    for width,height,pop in [(320,420,False),(400,560,False),(425,570,False),(800,520,True),(480,360,True),(1200,700,True)]:
+    for width,height,pop in ([] if os.environ.get("GOTIFY_UNREAD_ONLY") else [(320,420,False),(400,560,False),(425,570,False),(800,520,True),(480,360,True),(1200,700,True)]):
         ctx = browser.new_context(viewport={"width":width,"height":height})
         ctx.add_init_script(script)
         ctx.route("**/*", route_request)
@@ -211,6 +211,94 @@ with sync_playwright() as p:
             page.wait_for_timeout(400)
             page.locator(".global-scrollbar").evaluate("(e) => {e.scrollTop=0}")
             check(page,label+"-setup",True)
+        ctx.close()
+    # Full durable unread snapshot, far larger than the initial ten rows.
+    # Mock only the WebExtension API contract here; manager unit tests exercise
+    # real persistence/reconciliation and concurrent arrivals independently.
+    many = [{"id":i,"appid":(i-1)%6+1,"title":f"Alert {i}","message":"Synthetic notification","date":"2026-12-29T07:00:00Z","priority":4,"extras":{}} for i in range(64,0,-1)]
+    initial = {"connections":[{"url":SERVER,"token":"fixture-only","deliveryMode":"live"}],
+        "deliveryStatus":{SERVER:{"state":"live","unread":list(range(1,65)),"unreadApps":{str(m["id"]):m["appid"] for m in many}}},"theme":"dark"}
+    mock = """const initial = %s;
+const stored = JSON.parse(localStorage.getItem('fixture-read-state') || JSON.stringify(initial));
+const listeners = [];
+window.testReadBatches = [];
+window.failRead = false;
+Object.defineProperty(window,'chrome',{configurable:true,value:{
+ storage:{local:{get:(keys,cb)=>cb(Object.fromEntries((Array.isArray(keys)?keys:[keys]).filter(k=>k in stored).map(k=>[k,stored[k]]))),set:()=>{}},onChanged:{addListener:fn=>listeners.push(fn)}},
+ runtime:{id:'fixture',onMessage:{addListener:()=>{}},sendMessage:(r,cb)=>{
+   if (r.kind==='gotify-read-many') {
+     window.testReadBatches.push(r.groups);
+     if(window.failRead){cb({ok:false});return;}
+     for(const g of r.groups){const s=stored.deliveryStatus[g.url];s.unread=s.unread.filter(id=>!g.ids.includes(id));for(const id of g.ids)delete s.unreadApps[id];}
+     localStorage.setItem('fixture-read-state',JSON.stringify(stored));
+     for(const fn of listeners) fn({deliveryStatus:{newValue:structuredClone(stored.deliveryStatus)}},'local');
+   } cb?.({ok:true});
+ },getURL:()=> 'http://fixture.test/index.html'},
+ permissions:{request:(_,cb)=>cb(true),contains:(_,cb)=>cb(true)},windows:{create:(_,cb)=>cb?.()},downloads:{download:(_,cb)=>cb?.()}
+}});
+""" % json.dumps(initial)
+    app_names=["Backups","Cameras","Downloads","Home","Security","System"]
+    def many_route(route):
+        parsed=urlsplit(route.request.url)
+        if parsed.hostname!="gotify.example": return route_request(route)
+        headers={"access-control-allow-origin":"*","access-control-allow-headers":"*","access-control-allow-methods":"GET,OPTIONS"}
+        if route.request.method=="OPTIONS": return route.fulfill(status=204,headers=headers)
+        if parsed.path=="/application":
+            return route.fulfill(json=[{"id":i+1,"name":name,"image":f"/icon/{i+1}"} for i,name in enumerate(app_names)],headers=headers)
+        if parsed.path.startswith("/icon/"):
+            idx=int(parsed.path.split("/")[-1])-1
+            colours=["#4a6baf","#0e8a83","#b65e35","#8053ad","#a84157","#497b44"]
+            shapes=["M8 11h16v14H8z M11 7h10v4H11z","M7 10h18v13H7z M13 16a4 4 0 1 0 8 0a4 4 0 1 0 -8 0","M16 6v14m-6-6 6 6 6-6M8 25h16","M6 15 16 7l10 8v10H6z","M16 5 25 9v7q0 7-9 11-9-4-9-11V9z","M7 7h18v18H7z M11 12h10M11 16h10M11 20h10"]
+            svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" rx="8" fill="{colours[idx]}"/><path d="{shapes[idx]}" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            return route.fulfill(status=200,content_type="image/svg+xml",body=svg,headers=headers)
+        if parsed.path=="/message" or parsed.path.startswith("/application/") and parsed.path.endswith("/message"):
+            from urllib.parse import parse_qs
+            before=int(parse_qs(parsed.query).get("since",["999999"])[0])
+            app_id=int(parsed.path.split("/")[2]) if parsed.path!="/message" else None
+            matching=[m for m in many if m["id"]<before and (app_id is None or m["appid"]==app_id)]
+            chunk=matching[:10];next_id=chunk[-1]["id"] if len(matching)>10 else 0
+            return route.fulfill(json={"messages":chunk,"paging":{"since":next_id,"size":len(chunk)}},headers=headers)
+        return route.fulfill(status=404,headers=headers)
+    for width,height,pop in [(320,420,False),(400,560,False),(800,520,True)]:
+        ctx=browser.new_context(viewport={"width":width,"height":height});ctx.add_init_script(mock);ctx.route("**/*",many_route)
+        page=ctx.new_page();page.on("pageerror",lambda err: print("Fixture error:",str(err),flush=True));page.goto("http://fixture.test/index.html"+("?popout=1" if pop else ""))
+        expect(page.locator(".message-row")).to_have_count(10)
+        expect(page.get_by_role("button",name="All applications, 64 unread")).to_have_attribute("aria-pressed","true")
+        label=f"{width}x{height}-{'popout' if pop else 'popup'}-unread-apps"
+        check(page,label,True)
+        if width<800:
+            page.get_by_role("button",name="Show 3 more applications").click()
+        expect(page.get_by_role("button",name="Security, 10 unread")).to_be_visible()
+        check(page,label+"-expanded",True)
+        page.get_by_role("button",name="Security, 10 unread").click()
+        expect(page.get_by_role("heading",name="Security")).to_be_visible()
+        # Real per-app history includes messages outside the initial page.
+        expect(page.locator(".message-row")).to_have_count(10)
+        expect(page.locator(".message-row .meta-line > span:first-child")).to_have_text(["Security"]*10)
+        check(page,label+"-selected",True)
+        page.get_by_role("button",name="Mark all Security notifications as read").click()
+        expect(page.get_by_role("button",name="All applications, 54 unread")).to_be_visible()
+        expect(page.get_by_role("button",name="Security, 0 unread")).to_have_attribute("aria-pressed","true")
+        assert len(page.evaluate("window.testReadBatches[0][0].ids"))==10
+        page.get_by_role("button",name="All applications, 54 unread").click()
+        page.evaluate("window.failRead=true")
+        page.get_by_role("button",name="Mark all notifications as read").click()
+        expect(page.get_by_role("button",name="All applications, 54 unread")).to_be_visible()
+        page.evaluate("window.failRead=false")
+        page.get_by_role("button",name="Mark all notifications as read").click()
+        expect(page.get_by_role("button",name="All applications, 0 unread")).to_be_visible()
+        assert len(page.evaluate("window.testReadBatches.at(-1)[0].ids"))==54
+        assert page.locator(".message-row").count()>=10
+        check(page,label+"-cleared",True)
+        page.reload()
+        expect(page.get_by_role("button",name="All applications, 0 unread")).to_have_attribute("aria-pressed","true")
+        expect(page.locator(".message-row")).to_have_count(10)
+        if width==400:
+            page.get_by_role("button",name="Settings",exact=True).click()
+            page.get_by_role("button",name="Light mode",exact=False).click()
+            page.get_by_role("button",name="Close settings",exact=True).click()
+            page.wait_for_timeout(300)
+            check(page,label+"-cleared-light",True)
         ctx.close()
     browser.close()
 sys.exit(1 if failed else 0)

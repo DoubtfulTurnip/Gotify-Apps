@@ -38,9 +38,10 @@ export class GotifyAPIService {
   public TestMessages(url: string, token: string) {
     return this.request<BulkMessages>(url + "/message?limit=1", "GET", this.tokenHeaders(token));
   }
-  public GetMessages(url: string, token: string, since = Number.MAX_SAFE_INTEGER) {
+  public GetMessages(url: string, token: string, since = Number.MAX_SAFE_INTEGER, appId?: number) {
     return defer(async () => {
-      const msgs = await this.send<BulkMessages>(url + "/message?since=" + encodeURIComponent(since) + "&limit=10", "GET", this.tokenHeaders(token));
+      const path = appId === undefined ? "/message" : "/application/" + encodeURIComponent(appId) + "/message";
+      const msgs = await this.send<BulkMessages>(url + path + "?since=" + encodeURIComponent(since) + "&limit=10", "GET", this.tokenHeaders(token));
       msgs.messages = msgs.messages.map(element => new Message().deserialize(element).setURL(url));
       return msgs;
     });

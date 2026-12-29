@@ -1,4 +1,4 @@
-import {ChangeDetectorRef, Component, OnDestroy, OnInit, ViewChild} from "@angular/core";
+import {ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit} from "@angular/core";
 import {ActivatedRoute} from "@angular/router";
 import {Subject} from "rxjs";
 import {takeUntil} from "rxjs/operators";
@@ -23,6 +23,11 @@ export {loadDisplayOptions, persistDisplayOptions} from "../../services/display-
   templateUrl: "./message-view.component.html",
 })
 export class MessageViewComponent implements OnInit, OnDestroy {
+  public selectedApp: {key:string; url:string; id:number; label:string; icon:string|null; count:number} | null = null;
+  public showMoreApps = false;
+  public markingRead = false;
+  private unreadAppsByServer: Record<string, Record<number,number>> = {};
+  private appPaging = new Map<string, number>();
   // For keeping track of paging per server
   private oldestMsgPerServer = new Map<string, number>();
   private destroy$: Subject<boolean> = new Subject<boolean>();
@@ -44,15 +49,18 @@ export class MessageViewComponent implements OnInit, OnDestroy {
     this.display = options;
     this.hidePreviews = options.privatePreviews;
     this.groupByApp = options.grouping;
-    if (!options.filters) this.resetFilters();
+    if (!options.filters) this.resetAdvancedFilters();
   }
   public resetFilters(): void {
+    this.selectApp(null);
+    this.resetAdvancedFilters();
+  }
+  private resetAdvancedFilters(): void {
     this.search = ""; this.inboxFilter = "all"; this.sortMode = "date"; this.urgencyFilter = "all";
   }
   public hasActiveFilters(): boolean {
-    return !!this.search.trim() || this.inboxFilter !== "all" || this.urgencyFilter !== "all";
+    return !!this.selectedApp || !!this.search.trim() || this.inboxFilter !== "all" || this.urgencyFilter !== "all";
   }
-  public hasUnreadShown(): boolean { return this.sortedMessages().some(message => this.isUnread(message)); }
   public collapsedGroups = new Set<string>();
 
   public url: string;
@@ -83,6 +91,9 @@ export class MessageViewComponent implements OnInit, OnDestroy {
       this.isInitialLoad = true;
       this.url = params.url ? decodeURIComponent(params.url) : "All";
       this.oldestMsgPerServer.clear();
+      this.appPaging.clear();
+      this.selectedApp = null;
+      this.showMoreApps = false;
       this.expandedMessages.clear();
       this.allowedMedia.clear();
       this.appIcons.clear();
@@ -97,6 +108,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
       });
       this.sockets.status$.pipe(takeUntil(this.destroy$)).subscribe(status => {
         this.unreadByServer = Object.fromEntries(Object.entries(status).map(([url, value]) => [url, value.unread]));
+        this.unreadAppsByServer = Object.fromEntries(Object.entries(status).map(([url,value])=>[url,value.unreadApps||{}]));
         this.cdr.detectChanges();
       });
 
@@ -137,6 +149,10 @@ export class MessageViewComponent implements OnInit, OnDestroy {
           if (!target.username && !target.password && target.origin === new URL(app.url).origin) this.appIcons.set(`${app.url}:${app.id}`, safe);
         }
       }
+      if(this.selectedApp) {
+        const key=this.selectedApp.key;
+        this.selectedApp={...this.selectedApp,label:this.appNames.get(key)||this.selectedApp.label,icon:this.appIcons.get(key)||null};
+      }
       this.cdr.detectChanges();
     };
     if (this.url === "All") {
@@ -154,6 +170,19 @@ export class MessageViewComponent implements OnInit, OnDestroy {
 
   private LoadMessages() {
     this.loadFailed = false;
+    if (this.selectedApp) {
+      const app = this.selectedApp;
+      const socket = this.sockets.getSocket(app.url);
+      const since = this.appPaging.get(app.key) ?? Number.MAX_SAFE_INTEGER;
+      if (!since || !socket) return;
+      this.numLoading++;
+      this.gotifyAPI.GetMessages(app.url,socket.GetToken(),since,app.id).pipe(takeUntil(this.destroy$)).subscribe(msgs=>{
+        this.AddMessage(...msgs.messages);
+        this.appPaging.set(app.key,msgs.paging.since);
+        this.filterMessages();this.decrementLoadingCount();this.cdr.detectChanges();
+      },err=>{this.loadFailed=true;this.decrementLoadingCount();this.alert.error(err,"Unable to load application messages");});
+      return;
+    }
     if (this.url === "All") {
       this.sockets.initSocket().pipe(takeUntil(this.destroy$)).subscribe((res: GotifySocket) => {
         this.numLoading++;
@@ -228,11 +257,10 @@ export class MessageViewComponent implements OnInit, OnDestroy {
   }
 
   private filterMessages() {
-    this.showLoadMore = !Array.from(this.oldestMsgPerServer.values()).every((val) => {
-      return val === 0;
-    });
+    this.showLoadMore = this.selectedApp ? this.appPaging.get(this.selectedApp.key) !== 0 :
+      !Array.from(this.oldestMsgPerServer.values()).every(val=>val===0);
 
-    if (this.url === "All") {
+    if (this.url === "All" || this.selectedApp) {
       this.viewMessages = this.messages;
       return;
     }
@@ -262,6 +290,7 @@ export class MessageViewComponent implements OnInit, OnDestroy {
 
   public sortedMessages(): Message[] {
     return this.viewMessages
+      .filter(message => !this.selectedApp || this.selectedApp.url===message.url && this.selectedApp.id===message.appid)
       .filter(message => (this.inboxFilter !== "unread" || this.isUnread(message) || this.isExpanded(message)) && (this.inboxFilter !== "high" || message.priority >= 5))
       .filter(message => !this.search.trim() || (!this.hidePreviews && [message.title, message.message, this.appName(message)].join(" ").toLowerCase().includes(this.search.trim().toLowerCase())) || (this.hidePreviews && this.appName(message).toLowerCase().includes(this.search.trim().toLowerCase())))
       .filter((message) => this.urgencyFilter === "all" || this.priorityTier(message.priority) === this.urgencyFilter)
@@ -313,8 +342,74 @@ export class MessageViewComponent implements OnInit, OnDestroy {
     return (message.message || "").replace(/!\[[^\]]*\]\([^)]+\)/g, "[Image]").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/\s+/g, " ").trim();
   }
   public isUnread(message: Message): boolean { return this.unreadByServer[message.url]?.includes(message.id) || false; }
-  public markRead(message: Message): void { this.sockets.markRead(message.url, message.id); }
-  public markVisibleRead(): void { for (const message of this.sortedMessages()) if (this.isUnread(message)) this.markRead(message); }
+  public markRead(message: Message): void {
+    void Promise.resolve(this.sockets.markRead(message.url,message.id)).then(ok=>{
+      if (ok===false) this.alert.error(new Error("Read state was not saved"),"Unable to mark notification as read");
+    });
+  }
+
+  private scopeEntries(): [string,number[]][] {
+    return Object.entries(this.unreadByServer).filter(([url])=>this.url==="All"||url===this.url);
+  }
+  private unreadAppId(url:string,id:number): number | undefined {
+    return this.unreadAppsByServer[url]?.[id] || this.messages?.find(m=>m.url===url&&m.id===id)?.appid || undefined;
+  }
+  public totalUnread(): number {return this.scopeEntries().reduce((sum,[,ids])=>sum+ids.length,0);}
+  public unknownUnread(): number {return this.scopeEntries().reduce((sum,[url,ids])=>sum+ids.filter(id=>!this.unreadAppId(url,id)).length,0);}
+  public appFilters(): {key:string;url:string;id:number;label:string;icon:string|null;count:number}[] {
+    const groups = new Map<string,{key:string;url:string;id:number;label:string;icon:string|null;count:number}>();
+    for (const [url,ids] of this.scopeEntries()) for (const id of ids) {
+      const appid=this.unreadAppId(url,id);
+      if (!appid) continue;
+      const key=url+":"+appid;
+      if (!groups.has(key)) groups.set(key,{key,url,id:appid,label:this.appNames.get(key)||"Application "+appid,icon:this.appIcons.get(key)||null,count:0});
+      groups.get(key).count++;
+    }
+    if (this.selectedApp && !groups.has(this.selectedApp.key)) groups.set(this.selectedApp.key,{...this.selectedApp,count:0});
+    return [...groups.values()].sort((a,b)=>a.label.localeCompare(b.label)||a.url.localeCompare(b.url)||a.id-b.id);
+  }
+  public appLimit(): number {
+    return Math.max(3,Math.floor((Math.min(window.innerWidth,820)-34)/64)-2);
+  }
+  @HostListener("window:resize")
+  public resizeAppFilters(): void {this.cdr.markForCheck();}
+  public visibleAppFilters(): ReturnType<MessageViewComponent["appFilters"]> {
+    const apps=this.appFilters(), limit=this.appLimit();
+    if (this.showMoreApps || apps.length<=limit+1) return apps;
+    const selected=apps.find(app=>app.key===this.selectedApp?.key);
+    return selected && !apps.slice(0,limit).some(app=>app.key===selected.key) ?
+      [...apps.slice(0,limit-1),selected] : apps.slice(0,limit);
+  }
+  public forgetAppIcon(key:string):void {
+    this.appIcons.delete(key);
+    if(this.selectedApp?.key===key) this.selectedApp={...this.selectedApp,icon:null};
+  }
+  public trackApp=(_:number,app:{key:string})=>app.key;
+  public selectApp(app: MessageViewComponent["selectedApp"]): void {
+    // The visible app bar is the primary navigation. Reset the old drawer's
+    // temporary multi-app selection so it cannot invisibly hide a chosen app.
+    this.filterService.resetApplications?.();
+    if (this.selectedApp?.key===app?.key) return;
+    this.selectedApp=app;
+    this.filterMessages();
+    if (app && !this.appPaging.has(app.key)) { this.isInitialLoad=true;this.LoadMessages(); }
+  }
+  public markScopeCount(): number {
+    return this.scopeEntries().reduce((sum,[url,ids])=>sum+ids.filter(id=>!this.selectedApp||
+      url===this.selectedApp.url&&this.unreadAppId(url,id)===this.selectedApp.id).length,0);
+  }
+  public async markScopeRead(): Promise<void> {
+    if(this.markingRead) return;
+    const groups=this.scopeEntries().map(([url,ids])=>({url,ids:ids.filter(id=>!this.selectedApp||
+      url===this.selectedApp.url&&this.unreadAppId(url,id)===this.selectedApp.id)})).filter(g=>g.ids.length);
+    if(!groups.length) return;
+    this.markingRead=true;
+    try {
+      if(!await this.sockets.markReadMany(groups)) this.alert.error(new Error("Read state was not saved"),"Unable to mark notifications as read");
+    } catch {
+      this.alert.error(new Error("Read state was not saved"),"Unable to mark notifications as read");
+    } finally {this.markingRead=false;this.cdr.markForCheck();}
+  }
 
   public hasRemoteMedia(message: Message): boolean { return !!message.bigImageUrl() || this.hasInlineImage(message); }
   public mediaLoaded(message: Message): boolean { return this.display.autoImages || this.allowedMedia.has(this.messageKey(message)); }
