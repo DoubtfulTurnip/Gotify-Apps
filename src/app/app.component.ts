@@ -38,7 +38,7 @@ export class AppComponent implements OnInit, AfterViewInit {
   @ViewChild("scrollable", {read: ElementRef}) public scrollable: ElementRef<HTMLElement>;
 
   constructor(public sockets: SocketService, private sidenavService: SidenavService, private router: Router,
-              public filterService: FilterService, private alert: AlertService, private scroll: ScrollService,
+              public filterService: FilterService, private alert: AlertService, public scroll: ScrollService,
               public themeService: ThemeService, private confirmDialog: ConfirmService, public preferences: DisplayPreferencesService) {
   }
 

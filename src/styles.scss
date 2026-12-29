@@ -76,7 +76,3 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
   white-space: nowrap;
   font-feature-settings: "liga";
 }
-
-/* Keep the inbox scroll shortcut below modal and navigation layers. */
-body:has(mat-sidenav.mat-drawer-opened) #back-to-top,
-body:has(.mat-mdc-dialog-container) #back-to-top { display:none; }

@@ -3,6 +3,7 @@ import {BehaviorSubject,from,merge,Observable,Subject} from "rxjs";
 import {GotifySocket} from "../classes/gotify-socket";
 import {ConnectionConfig,DeliveryMode,DeliveryStatusMap,permissionPattern} from "../classes/delivery-state";
 import {Message} from "../models/message.model";
+import {PINS_KEY,PinRef,restorePins} from "../classes/pins";
 
 @Injectable({providedIn:"root"})
 export class SocketService {
@@ -11,6 +12,8 @@ export class SocketService {
   private opened=new Subject<GotifySocket>();
   private statusSubject=new BehaviorSubject<DeliveryStatusMap>({});
   private messages=new Subject<Message>();
+  private pinSubject=new BehaviorSubject<PinRef[]>([]);
+  public pins$=this.pinSubject.asObservable();
   public sockets=this.connections.asObservable();
   public status$=this.statusSubject.asObservable();
   public messages$=this.messages.asObservable();
@@ -25,6 +28,7 @@ export class SocketService {
       if(area!=="local")return;
       if(changes.connections)this.applyConnections(changes.connections.newValue);
       if(changes.deliveryStatus)this.statusSubject.next((changes.deliveryStatus.newValue||{}) as DeliveryStatusMap);
+      if(changes[PINS_KEY])this.pinSubject.next(restorePins(changes[PINS_KEY].newValue,new Set(this.socketsMap.keys())));
     });
     chrome.runtime.onMessage?.addListener((request,sender)=>{
       if(sender.id!==chrome.runtime.id||request?.kind!=="gotify-delivery"||!request.message)return;
@@ -64,11 +68,12 @@ export class SocketService {
     return ok && await this.reload() && !this.socketsMap.has(url);
   }
   private reload():Promise<boolean>{
-    return new Promise(resolve=>chrome.storage.local.get(["connections","deliveryStatus"],res=>{
+    return new Promise(resolve=>chrome.storage.local.get(["connections","deliveryStatus",PINS_KEY],res=>{
       // A failed storage query must not wipe the list visible in the UI.
       if (chrome.runtime.lastError || !res) { resolve(false); return; }
       this.applyConnections(res.connections);
       this.statusSubject.next((res.deliveryStatus||{}) as DeliveryStatusMap);
+      this.pinSubject.next(restorePins(res[PINS_KEY],new Set(this.socketsMap.keys())));
       resolve(true);
     }));
   }
@@ -80,6 +85,8 @@ export class SocketService {
   public getNumConnections(){return this.socketsMap.size;}
   public markRead(url:string,id?:number):Promise<boolean>{return this.send({kind:"gotify-read",url,id});}
   public markReadMany(groups:{url:string;ids:number[]}[]):Promise<boolean>{return this.send({kind:"gotify-read-many",groups});}
+  public setPin(url:string,id:number,pinned:boolean):Promise<boolean>{return this.send({kind:"gotify-pin-set",url,id,pinned});}
+  public clearPins(url:string):Promise<boolean>{return this.send({kind:"gotify-pins-clear-server",url});}
   public refresh():void{void this.send({kind:"gotify-refresh"});}
   public requestPermission(url:string):Promise<boolean>{
     const pattern=permissionPattern(url);

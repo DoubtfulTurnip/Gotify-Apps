@@ -46,6 +46,16 @@ export class GotifyAPIService {
       return msgs;
     });
   }
+  /** Gotify pages strictly below since; request one and verify exact identity.
+   * Never substitute the next older message if the pinned one was deleted. */
+  public GetPinnedMessage(url:string,token:string,id:number) {
+    return defer(async()=>{
+      const before=id===Number.MAX_SAFE_INTEGER?0:id+1;
+      const result=await this.send<BulkMessages>(url+"/message?since="+encodeURIComponent(before)+"&limit=1","GET",this.tokenHeaders(token));
+      const raw=result.messages?.find(m=>m.id===id);
+      return raw?new Message().deserialize(raw).setURL(url):null;
+    });
+  }
   public DeleteMessage(url: string, token: string, id: number) {
     return this.request<void>(url + "/message/" + encodeURIComponent(id), "DELETE", this.tokenHeaders(token));
   }

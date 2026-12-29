@@ -30,6 +30,12 @@ describe("SocketService", () => {
     expect(await service.markReadMany(groups)).toBeFalse();
     expect(send.calls.mostRecent().args[0] as any).toEqual({kind:"gotify-read-many",groups});
   });
+  it("sends an explicit idempotent pin state and checks acknowledgement",async()=>{
+    const service=TestBed.inject(SocketService);
+    const send=spyOn(chrome.runtime,"sendMessage").and.callFake(((_request:unknown,cb:any)=>cb({ok:true})) as any);
+    expect(await service.setPin(url,5,true)).toBeTrue();
+    expect(send.calls.mostRecent().args[0] as any).toEqual({kind:"gotify-pin-set",url,id:5,pinned:true});
+  });
   it("should be created", () => {
     const service: SocketService = TestBed.inject(SocketService);
     expect(service).toBeTruthy();

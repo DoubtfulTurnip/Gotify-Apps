@@ -70,7 +70,7 @@ def bounds(page):
     return page.evaluate("""() => {
       const edge = document.documentElement.clientWidth;
       const sels = ['.topbar','.status-bar','.location','.status','.count','button[aria-label="Settings"]',
-        'button[aria-label="Refresh notifications"]','.inbox-heading','.inbox-heading button','.app-filter-bar','.app-filter',
+        'button[aria-label="Refresh notifications"]','.inbox-heading','.inbox-heading button','.app-filter-bar','.app-filter','.inbox-tools','.inbox-tools button','.sort-control select','.pin-button',
         '.more-options','.options-grid select','.options-grid input','.message-actions button','.message-detail','.msg-content','.setup input','.setup select','.setup button','.mat-mdc-dialog-surface','.mat-mdc-dialog-actions button','.message-row','.message-summary','.message-right','.time','.msg-title','.preview'];
       const outside = sels.flatMap(s=>Array.from(document.querySelectorAll(s))
         .filter(e=>e.getClientRects().length && !e.closest("details:not([open]) :not(summary)"))
@@ -223,9 +223,18 @@ const stored = JSON.parse(localStorage.getItem('fixture-read-state') || JSON.str
 const listeners = [];
 window.testReadBatches = [];
 window.failRead = false;
+window.failPin=false;
 Object.defineProperty(window,'chrome',{configurable:true,value:{
  storage:{local:{get:(keys,cb)=>cb(Object.fromEntries((Array.isArray(keys)?keys:[keys]).filter(k=>k in stored).map(k=>[k,stored[k]]))),set:()=>{}},onChanged:{addListener:fn=>listeners.push(fn)}},
  runtime:{id:'fixture',onMessage:{addListener:()=>{}},sendMessage:(r,cb)=>{
+   if (r.kind==='gotify-pin-set') {
+     if(window.failPin){cb({ok:false});return;}
+     const pins=(stored.pinnedNotificationsV1||[]).filter(p=>p.url!==r.url||p.id!==r.id);
+     if(r.pinned)pins.push({url:r.url,id:r.id});
+     stored.pinnedNotificationsV1=pins;
+     localStorage.setItem('fixture-read-state',JSON.stringify(stored));
+     for(const fn of listeners)fn({pinnedNotificationsV1:{newValue:structuredClone(pins)}},'local');
+   }
    if (r.kind==='gotify-read-many') {
      window.testReadBatches.push(r.groups);
      if(window.failRead){cb({ok:false});return;}
@@ -256,7 +265,7 @@ Object.defineProperty(window,'chrome',{configurable:true,value:{
             before=int(parse_qs(parsed.query).get("since",["999999"])[0])
             app_id=int(parsed.path.split("/")[2]) if parsed.path!="/message" else None
             matching=[m for m in many if m["id"]<before and (app_id is None or m["appid"]==app_id)]
-            chunk=matching[:10];next_id=chunk[-1]["id"] if len(matching)>10 else 0
+            limit=int(parse_qs(parsed.query).get("limit",["10"])[0]);chunk=matching[:limit];next_id=chunk[-1]["id"] if len(matching)>limit else 0
             return route.fulfill(json={"messages":chunk,"paging":{"since":next_id,"size":len(chunk)}},headers=headers)
         return route.fulfill(status=404,headers=headers)
     for width,height,pop in [(320,420,False),(400,560,False),(800,520,True)]:
@@ -276,6 +285,19 @@ Object.defineProperty(window,'chrome',{configurable:true,value:{
         expect(page.locator(".message-row")).to_have_count(10)
         expect(page.locator(".message-row .meta-line > span:first-child")).to_have_text(["Security"]*10)
         check(page,label+"-selected",True)
+        if width==400:
+            old_row=page.locator(".message-row").filter(has=page.get_by_text("Alert 5",exact=True))
+            page.evaluate("window.failPin=true")
+            old_row.get_by_role("button",name="Pin notification",exact=True).click()
+            expect(page.get_by_role("button",name="Back to top",exact=True)).to_be_visible()
+            expect(page.get_by_role("button",name="Pinned notifications, 0")).to_be_visible()
+            expect(page.get_by_role("alert")).to_have_text("Could not save pin. Try again.")
+            page.evaluate("window.failPin=false")
+            old_row.get_by_role("button",name="Pin notification",exact=True).click()
+            expect(old_row.get_by_role("button",name="Unpin notification",exact=True)).to_have_attribute("aria-pressed","true")
+            expect(page.get_by_role("button",name="Pinned notifications, 1")).to_be_visible()
+            expect(page.get_by_role("button",name="All applications, 64 unread")).to_be_visible()
+            page.get_by_role("button",name="Back to top",exact=True).click()
         page.get_by_role("button",name="Mark all Security notifications as read").click()
         expect(page.get_by_role("button",name="All applications, 54 unread")).to_be_visible()
         expect(page.get_by_role("button",name="Security, 0 unread")).to_have_attribute("aria-pressed","true")
@@ -290,10 +312,37 @@ Object.defineProperty(window,'chrome',{configurable:true,value:{
         assert len(page.evaluate("window.testReadBatches.at(-1)[0].ids"))==54
         assert page.locator(".message-row").count()>=10
         check(page,label+"-cleared",True)
+        if width==400:
+            page.get_by_role("combobox",name="Sort notifications").select_option("oldest")
+            expect(page.get_by_role("combobox",name="Sort notifications")).to_have_value("oldest")
         page.reload()
         expect(page.get_by_role("button",name="All applications, 0 unread")).to_have_attribute("aria-pressed","true")
         expect(page.locator(".message-row")).to_have_count(10)
         if width==400:
+            expect(page.get_by_role("combobox",name="Sort notifications")).to_have_value("oldest")
+            detached=ctx.new_page();detached.goto("http://fixture.test/index.html?popout=1")
+            expect(detached.get_by_role("combobox",name="Sort notifications")).to_have_value("oldest")
+            detached.get_by_role("combobox",name="Sort notifications").select_option("priority")
+            expect(page.get_by_role("combobox",name="Sort notifications")).to_have_value("priority")
+            detached.close()
+            expect(page.get_by_role("button",name="Pinned notifications, 1")).to_be_visible()
+            page.get_by_role("button",name="Pinned notifications, 1").click()
+            expect(page.locator(".message-row")).to_have_count(1)
+            expect(page.get_by_text("Alert 5",exact=True)).to_be_visible()
+            # Pin is retrieved from the server beyond the initial ten rows.
+            check(page,label+"-pinned",True)
+            page.get_by_role("button",name="Back to inbox",exact=True).click()
+            # Deleted pinned message must never resolve to the next older ID.
+            removed=next(m for m in many if m["id"]==5)
+            many.remove(removed)
+            page.get_by_role("button",name="Pinned notifications, 1").click()
+            expect(page.get_by_text("Notification no longer available")).to_be_visible()
+            expect(page.locator(".message-row")).to_have_count(0)
+            page.get_by_role("button",name="Unpin",exact=True).click()
+            expect(page.get_by_role("heading",name="No pinned notifications")).to_be_visible()
+            many.append(removed);many.sort(key=lambda m:m["id"],reverse=True)
+            page.get_by_role("button",name="Back to inbox",exact=True).click()
+            expect(page.get_by_role("button",name="Pinned notifications, 0")).to_be_visible()
             page.get_by_role("button",name="Settings",exact=True).click()
             page.get_by_role("button",name="Light mode",exact=False).click()
             page.get_by_role("button",name="Close settings",exact=True).click()

@@ -21,7 +21,6 @@ import {BrowserAnimationsModule} from "@angular/platform-browser/animations";
 import {ToastrModule} from "ngx-toastr";
 import {AppComponent} from "./app.component";
 import {AddViewComponent} from "./components/add-view/add-view.component";
-import {BackToTopComponent} from "./components/back-to-top/back-to-top.component";
 import {ConfirmDialogComponent} from "./components/confirm-dialog/confirm-dialog.component";
 import {MessageViewComponent} from "./components/message-view/message-view.component";
 import {AppRoutingModule} from "./modules/app-routing/app-routing.module";
@@ -38,7 +37,6 @@ import {MarkdownPipe} from "./pipes/markdown.pipe";
     DateAgoPipe,
     OrderByDatePipe,
     MarkdownPipe,
-    BackToTopComponent,
     ConfirmDialogComponent,
   ],
   imports: [
