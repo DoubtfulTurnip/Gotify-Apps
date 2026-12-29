@@ -22,7 +22,7 @@ messages = [{
     "message": "All checks passed." if i != 2 else "Example notification with a long identifier " + "abcdefghij" * 40,
     "extras": {},
 } for i in range(1, 13)]
-messages[2]["message"] = "Safe **bold** text. https://example.com/bare_link. [Link](https://example.com/my_path?a=1&b=2) [bad](javascript:alert(1)) <img src=x onerror=alert(1)> ![blocked](https://media.example/image.png)"
+messages[2]["message"] = "Safe **bold** text. https://example.com/bare_link. [Link](https://example.com/my_path?a=1&b=2) [Run `build`](https://example.com/log) [bad](javascript:alert(1)) <img src=x onerror=alert(1)> [![blocked](https://media.example/image.png)](https://example.com/details)"
 messages[2]["extras"] = {"client::display": {"contentType": "text/markdown"}}
 messages[0]["message"] = "Plain link https://example.com/first_path."
 messages[3]["extras"] = {"client::notification": {"bigImageUrl":"https://media.example/attachment.png"}}
@@ -145,6 +145,7 @@ with sync_playwright() as p:
             assert message.locator("strong").inner_text()=="bold"
             expect(message.locator("a[href='https://example.com/bare_link']")).to_be_visible()
             expect(message.locator("a[href='https://example.com/my_path?a=1&b=2']")).to_be_visible()
+            expect(message.locator("a[href='https://example.com/log'] code")).to_have_text("build")
             assert message.locator("img,script,[onerror],[onclick],a[href^='javascript:']").count()==0
             assert "Remote image blocked" in message.inner_text()
             assert not image_requests, "Remote image fetched before consent"
@@ -156,6 +157,7 @@ with sync_playwright() as p:
             page.locator("mat-sidenav.mat-drawer-opened").wait_for(state="detached")
             page.wait_for_timeout(350)
             page.locator(".msg-content img").wait_for()
+            expect(message.locator("a[href='https://example.com/details'] img")).to_be_visible()
             page.locator(".msg-content img").scroll_into_view_if_needed()
             page.wait_for_function("document.querySelector('.msg-content img').naturalWidth > 0")
             assert image_requests

@@ -40,6 +40,22 @@ describe("MarkdownPipe URL safety", () => {
     const html=render("`https://example.com` https://user:pass@example.com");
     expect(html).not.toContain("href=");
   });
+  it("restores code inside Markdown link labels", () => {
+    expect(render("[Run `build` now](https://example.com/log)")).toContain("<code>build</code>");
+    expect(render("[Run `build` now](https://example.com/log)")).not.toContain("\uE000");
+  });
+  it("preserves linked images and consent with the outer click destination", () => {
+    const input="[![status](https://example.com/badge)](https://example.com/log)";
+    const blocked=render(input);
+    expect(blocked).toContain("Remote image blocked: status");
+    expect(blocked).not.toContain("<img");
+    expect(blocked).not.toContain("](");
+    const loaded=sanitizer.sanitize(SecurityContext.HTML,pipe.transform(input,true))||"";
+    expect(loaded).toContain('href="https://example.com/log"');
+    expect(loaded).toContain('src="https://example.com/badge"');
+    expect(loaded.match(/<a\b/g)?.length).toBe(1);
+    expect(loaded).not.toContain("](");
+  });
   it("does not load remote images until explicitly enabled", () => {
     const blocked = render("![x](https://example.com/image.png)");
     expect(blocked).not.toContain("<img");

@@ -32,7 +32,7 @@ export class MarkdownPipe implements PipeTransform {
       return null;
     }
   }
-  private buildImageTag(url: string, alt: string, block: boolean, loadImages: boolean): string {
+  private buildImageTag(url: string, alt: string, block: boolean, loadImages: boolean, destination?: string): string {
     const canonicalUrl = this.canonicalHttpUrl(url);
     const encodedAlt = this.escapeHtml(this.decodeEscapedMarkdownValue(alt));
     if (!canonicalUrl) {
@@ -45,7 +45,8 @@ export class MarkdownPipe implements PipeTransform {
     }
     const encodedUrl = this.escapeHtml(canonicalUrl);
     const imgTag = `<img src="${encodedUrl}" alt="${encodedAlt}" class="md-image" loading="lazy">`;
-    const linked = `<a href="${encodedUrl}" target="_blank" rel="noopener noreferrer" class="md-image-link">${imgTag}</a>`;
+    const targetUrl = destination === undefined ? canonicalUrl : this.canonicalHttpUrl(destination);
+    const linked = targetUrl ? `<a href="${this.escapeHtml(targetUrl)}" target="_blank" rel="noopener noreferrer" class="md-image-link">${imgTag}</a>` : imgTag;
     return block ? `<div class="md-image-block">${linked}</div>` : linked;
   }
   private link(url: string, label: string): string {
@@ -61,11 +62,15 @@ export class MarkdownPipe implements PipeTransform {
     const parts: string[] = [];
     let marker = "\uE000";
     while (text.includes(marker)) marker += "\uE000";
+    const restore = (value: string) => value.replace(new RegExp(marker + "(\\d+)\\uE001", "g"), (_, i) => parts[Number(i)]);
     const protect = (html: string) => marker + (parts.push(html) - 1) + "\uE001";
     if (!plain) {
       text = text.replace(/`([^`]+)`/g, (_, value) => protect(`<code>${value}</code>`));
+      // Linked images are a single token, preserving consent and the outer destination.
+      text = text.replace(/\[!\[([^\]]*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)\]\(((?:[^()\n]|\([^()\n]*\))+)\)/g,
+        (_, alt, url, target) => protect(this.buildImageTag(url, restore(alt), false, loadImages, target)));
       text = text.replace(/(!?)\[([^\]]*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)/g, (_, image, label, url) =>
-        protect(image ? this.buildImageTag(url, label, false, loadImages) : this.link(url, this.formatInline(label))));
+        protect(image ? this.buildImageTag(url, restore(label), false, loadImages) : this.link(url, restore(this.formatInline(label)))));
       text = text.replace(/&lt;(https?:\/\/(?:(?!&gt;|&lt;|&quot;|&#39;)[^\s])+)&gt;/gi,
         (_, url) => protect(this.link(url, url)));
     }
@@ -78,7 +83,7 @@ export class MarkdownPipe implements PipeTransform {
         return prefix + protect(this.link(url,url)) + suffix;
       });
     if (!plain) text = this.formatInline(text).replace(/\n/g, "<br>");
-    return text.replace(new RegExp(marker + "(\\d+)\\uE001", "g"), (_, i) => parts[Number(i)]);
+    return restore(text);
   }
 
   private formatInline(text: string): string {
