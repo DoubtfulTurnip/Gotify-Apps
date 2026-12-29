@@ -22,6 +22,24 @@ describe("MarkdownPipe URL safety", () => {
     expect(render("[safe](https://example.com)")).toContain('href="https://example.com/"');
   });
 
+  it("links bare URLs including underscores and query separators without punctuation", () => {
+    const html=render("Visit https://example.com/my_path?a=1&b=2.");
+    expect(html).toContain('href="https://example.com/my_path?a=1&amp;b=2"');
+    expect(html).toContain("</a>.");
+  });
+  it("keeps URL characters in explicit Markdown links", () => {
+    expect(render("[read](https://example.com/my_path?a=hello_world&b=2)")).toContain('href="https://example.com/my_path?a=hello_world&amp;b=2"');
+  });
+  it("links plain messages without interpreting Markdown or raw HTML", () => {
+    const html=sanitizer.sanitize(SecurityContext.HTML,pipe.transform("**literal** https://example.com/a_b <script>x</script>",false,true))||"";
+    expect(html).toContain('href="https://example.com/a_b"');
+    expect(html).toContain("**literal**");
+    expect(html).not.toContain("<script>");
+  });
+  it("does not link code or userinfo URLs", () => {
+    const html=render("`https://example.com` https://user:pass@example.com");
+    expect(html).not.toContain("href=");
+  });
   it("does not load remote images until explicitly enabled", () => {
     const blocked = render("![x](https://example.com/image.png)");
     expect(blocked).not.toContain("<img");

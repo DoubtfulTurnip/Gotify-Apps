@@ -48,30 +48,45 @@ export class MarkdownPipe implements PipeTransform {
     const linked = `<a href="${encodedUrl}" target="_blank" rel="noopener noreferrer" class="md-image-link">${imgTag}</a>`;
     return block ? `<div class="md-image-block">${linked}</div>` : linked;
   }
-  private parseInlineMarkdown(text: string, loadImages: boolean): string {
-    // Line breaks
-    text = text.replace(/\n/g, "<br>");
-    // Code (backticks)
-    text = text.replace(/`([^`]+)`/g, "<code>$1</code>");
-    // Strikethrough (~~text~~)
-    text = text.replace(/~~([^~]+)~~/g, "<del>$1</del>");
-    // Bold (**text** or __text__)
-    text = text.replace(/\*\*([^\*]+)\*\*/g, "<strong>$1</strong>");
-    text = text.replace(/__([^_]+)__/g, "<strong>$1</strong>");
-    // Italic (*text* or _text_)
-    text = text.replace(/\*([^\*]+)\*/g, "<em>$1</em>");
-    text = text.replace(/_([^_]+)_/g, "<em>$1</em>");
-    // Images ![alt](url) - MUST be before links
-    text = text.replace(/!\[([^\]]*)\]\(([^\)]+)\)/g, (match, alt, url) => {
-      return this.buildImageTag(url, alt, false, loadImages);
-    });
-    // Links [text](url)
-    text = text.replace(/\[([^\]]+)\]\(([^\)]+)\)/g, (_match, label, url) => {
-      const canonicalUrl = this.canonicalHttpUrl(url);
-      return canonicalUrl
-        ? `<a href="${this.escapeHtml(canonicalUrl)}" target="_blank" rel="noopener noreferrer">${label}</a>`
-        : label;
-    });    return text;
+  private link(url: string, label: string): string {
+    const canonicalUrl = this.canonicalHttpUrl(url);
+    return canonicalUrl
+      ? `<a href="${this.escapeHtml(canonicalUrl)}" target="_blank" rel="noopener noreferrer">${label}</a>`
+      : label;
+  }
+
+  // Only tokenize escaped text, before formatting or producing HTML. This keeps
+  // underscores in URLs intact and never linkifies HTML attributes or code.
+  private parseInlineMarkdown(text: string, loadImages: boolean, plain = false): string {
+    const parts: string[] = [];
+    let marker = "\uE000";
+    while (text.includes(marker)) marker += "\uE000";
+    const protect = (html: string) => marker + (parts.push(html) - 1) + "\uE001";
+    if (!plain) {
+      text = text.replace(/`([^`]+)`/g, (_, value) => protect(`<code>${value}</code>`));
+      text = text.replace(/(!?)\[([^\]]*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)/g, (_, image, label, url) =>
+        protect(image ? this.buildImageTag(url, label, false, loadImages) : this.link(url, this.formatInline(label))));
+      text = text.replace(/&lt;(https?:\/\/(?:(?!&gt;|&lt;|&quot;|&#39;)[^\s])+)&gt;/gi,
+        (_, url) => protect(this.link(url, url)));
+    }
+    text = text.replace(/(^|[\s(\[>]|&lt;|&quot;|&#39;)(https?:\/\/(?:(?!&lt;|&gt;|&quot;|&#39;)[^\s<>"'])+)/gi,
+      (_, prefix, candidate) => {
+        let url = candidate, suffix = "";
+        while (/[.,!?;:]$/.test(url) || (url.endsWith(")") && (url.match(/\)/g)||[]).length > (url.match(/\(/g)||[]).length) || url.endsWith("]")) {
+          suffix = url.slice(-1) + suffix; url = url.slice(0,-1);
+        }
+        return prefix + protect(this.link(url,url)) + suffix;
+      });
+    if (!plain) text = this.formatInline(text).replace(/\n/g, "<br>");
+    return text.replace(new RegExp(marker + "(\\d+)\\uE001", "g"), (_, i) => parts[Number(i)]);
+  }
+
+  private formatInline(text: string): string {
+    return text.replace(/~~([^~]+)~~/g, "<del>$1</del>")
+      .replace(/\*\*([^\*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+      .replace(/\*([^\*]+)\*/g, "<em>$1</em>")
+      .replace(/_([^_]+)_/g, "<em>$1</em>");
   }
 
   private parseBlockMarkdown(text: string, loadImages: boolean): string {
@@ -179,12 +194,12 @@ export class MarkdownPipe implements PipeTransform {
     return html;
   }
 
-  public transform(value: string, loadImages = false): string {
+  public transform(value: string, loadImages = false, plain = false): string {
     if (!value) {
       return "";
     }
     try {
-      const html = this.parseBlockMarkdown(value, loadImages);
+      const html = plain ? this.parseInlineMarkdown(this.escapeHtml(value), false, true) : this.parseBlockMarkdown(value, loadImages);
       return html;
     } catch (error) {
       // Fall back to escaped plain text without logging the message.

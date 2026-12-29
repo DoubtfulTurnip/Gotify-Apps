@@ -40,13 +40,8 @@ button { cursor:pointer; }
 .inbox-tools button:focus-visible,.sort-control:focus-within,.pin-button:focus-visible {outline:2px solid var(--primary-color);outline-offset:-1px;}
 .message-head { display:flex;min-width:0;align-items:flex-start; }
 .message-head .message-summary { flex:1;min-width:0;width:auto;padding-right:3px; }
-.pin-button { flex:none;min-width:36px;height:44px;border:0;background:transparent;color:var(--text-secondary-strong);border-radius:7px;margin:2px 1px;display:grid;place-items:center; }
-.pin-button:hover { color:var(--primary-color);background:var(--primary-color-alpha-04); }
-.pin-button[aria-pressed=false] mat-icon {opacity:.6;}
 .pin-feedback {font-size:12px;color:#a63b33;margin:2px 4px;}
 :host-context(.dark-theme) .pin-feedback {color:#ffb7ad;}
-.missing-pins { background:var(--surface-card);border-radius:7px;padding:6px 8px;font-size:12px;color:var(--text-secondary-strong); }
-.missing-pins > div {display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 0;}
 .more-options { background:var(--surface-card); border-radius:7px; padding:6px 10px; font-size:12px; }
 .more-options summary { cursor:pointer; color:var(--text-secondary-strong); }
 .options-grid { display:grid; gap:8px; padding:10px 2px 2px; }
@@ -88,7 +83,7 @@ button { cursor:pointer; }
 .msg-content ::ng-deep img, .big-image { max-width:100%; height:auto; border-radius:7px; }
 .msg-content ::ng-deep pre { background:var(--code-block-bg); padding:8px; border:1px solid var(--code-block-border); overflow:auto; }
 .msg-content ::ng-deep code { font-family:monospace; }
-.msg-content ::ng-deep a { color:var(--primary-color); }
+.msg-content ::ng-deep a { color:var(--primary-color); text-decoration:underline; text-underline-offset:2px; }
 .msg-content ::ng-deep .md-image-placeholder { border:1px dashed var(--divider-color); padding:4px; font-size:11px; }
 .plain-message { white-space:pre-wrap; }
 .load-more-area { display:flex; justify-content:center; padding:8px; }
@@ -101,3 +96,11 @@ button { cursor:pointer; }
 .media-hint mat-icon { font-size:14px; width:14px; height:14px; }
 .image-consent, .load-error { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:8px; border:1px solid var(--divider-color); border-radius:8px; font-size:12px; color:var(--text-secondary-strong); }
 .load-error span { display:flex; align-items:center; gap:6px; }
+
+.app-pin-options {display:grid;gap:4px;max-height:220px;overflow-y:auto;}
+.app-pin-options p {margin:3px 0;color:var(--text-secondary-strong);}
+.app-pin-option {display:flex;align-items:center;gap:8px;width:100%;min-height:44px;border:1px solid var(--divider-color);border-radius:7px;color:var(--text-primary);background:var(--surface-card);text-align:left;padding:6px 8px;min-width:0;}
+.app-pin-option span {overflow-wrap:anywhere;min-width:0;}
+.app-pin-option mat-icon {flex:none;}
+.app-pin-option[aria-pressed=true] {color:var(--primary-color);background:var(--primary-color-alpha-04);}
+.app-pin-option:focus-visible {outline:2px solid var(--primary-color);outline-offset:-1px;}
