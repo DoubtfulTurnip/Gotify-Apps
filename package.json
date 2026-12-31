@@ -56,10 +56,10 @@
       "terser": "^5.51.3"
     },
     "@npmcli/package-json": {
-      "glob": "15.0.5"
+      "glob": "15.0.14"
     },
     "cacache": {
-      "glob": "15.0.5"
+      "glob": "15.0.14"
     },
     "@tufjs/models": {
       "minimatch": "11.0.25"
