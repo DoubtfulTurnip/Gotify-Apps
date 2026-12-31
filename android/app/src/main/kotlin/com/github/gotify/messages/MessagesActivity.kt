@@ -392,6 +392,11 @@ internal class MessagesActivity :
         Logger.info("OnResume " + javaClass.simpleName)
         val context = applicationContext
         val nManager = context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        binding.notificationPermissionNote.visibility = if (nManager.areNotificationsEnabled()) View.GONE else View.VISIBLE
+        binding.notificationPermissionNote.setOnClickListener {
+            startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName))
+        }
         nManager.activeNotifications.filter { it.tag == viewModel.settings.profileId }
             .forEach { nManager.cancel(it.tag, it.id) }
         val filter = IntentFilter()

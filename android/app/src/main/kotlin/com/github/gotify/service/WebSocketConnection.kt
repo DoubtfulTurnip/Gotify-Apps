@@ -1,15 +1,11 @@
 package com.github.gotify.service
 
-import android.app.AlarmManager
-import android.app.AlarmManager.OnAlarmListener
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import com.github.gotify.SSLSettings
 import com.github.gotify.Utils
 import com.github.gotify.api.CertUtils
 import com.github.gotify.client.model.Message
-import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.pow
@@ -28,7 +24,6 @@ internal class WebSocketConnection(
     private val baseUrl: String,
     settings: SSLSettings,
     private val token: String?,
-    private val alarmManager: AlarmManager,
     private val reconnectDelay: Duration,
     private val exponentialBackoff: Boolean
 ) {
@@ -37,7 +32,6 @@ internal class WebSocketConnection(
     }
 
     private var currentId = -1L
-    private var alarmManagerCallback: OnAlarmListener? = null
     private var handlerCallback: Runnable? = null
     private val client: OkHttpClient
     private val reconnectHandler = Handler(Looper.getMainLooper())
@@ -119,13 +113,8 @@ internal class WebSocketConnection(
     @Synchronized
     fun close() {
         currentId = -1L
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            alarmManagerCallback?.run(alarmManager::cancel)
-            alarmManagerCallback = null
-        } else {
-            handlerCallback?.run(reconnectHandler::removeCallbacks)
-            handlerCallback = null
-        }
+        handlerCallback?.run(reconnectHandler::removeCallbacks)
+        handlerCallback = null
         state = State.Disconnected
         if (webSocket != null) {
             webSocket?.cancel()
@@ -149,28 +138,13 @@ internal class WebSocketConnection(
         }
         state = State.Scheduled
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            Logger.info("WebSocket: scheduling a restart in $scheduleIn (via alarm manager)")
-            val future = Calendar.getInstance()
-            future.add(Calendar.SECOND, scheduleIn.inWholeSeconds.toInt())
-
-            alarmManagerCallback?.run(alarmManager::cancel)
-            val cb = OnAlarmListener { syncExec(id) { start() } }
-            alarmManagerCallback = cb
-            alarmManager.setExact(
-                AlarmManager.RTC_WAKEUP,
-                future.timeInMillis,
-                "reconnect-tag",
-                cb,
-                null
-            )
-        } else {
-            Logger.info("WebSocket: scheduling a restart in $scheduleIn")
-            handlerCallback?.run(reconnectHandler::removeCallbacks)
-            val cb = Runnable { syncExec(id) { start() } }
-            handlerCallback = cb
-            reconnectHandler.postDelayed(cb, scheduleIn.inWholeMilliseconds)
-        }
+        // The foreground service owns this session. Do not ask for privileged
+        // exact alarms; Android may defer timers while the device is asleep.
+        Logger.info("WebSocket: scheduling a restart in $scheduleIn")
+        handlerCallback?.run(reconnectHandler::removeCallbacks)
+        val cb = Runnable { syncExec(id) { start() } }
+        handlerCallback = cb
+        reconnectHandler.postDelayed(cb, scheduleIn.inWholeMilliseconds)
     }
 
     private inner class Listener(private val id: Long) : WebSocketListener() {

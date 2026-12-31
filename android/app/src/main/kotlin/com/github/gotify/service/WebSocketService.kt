@@ -1,6 +1,5 @@
 package com.github.gotify.service
 
-import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -123,10 +122,9 @@ internal class WebSocketService : Service() {
                 val reconnect = prefs.getString(getString(R.string.setting_key_reconnect_delay), "60")
                     ?.toIntOrNull()?.coerceIn(5, 60) ?: 60
                 val backoff = prefs.getBoolean(getString(R.string.setting_key_exponential_backoff), true)
-                val alarm = getSystemService(ALARM_SERVICE) as AlarmManager
                 if (!authFailed) {
                     connection = WebSocketConnection(settings.url, settings.sslSettings(), settings.token,
-                        alarm, reconnect.seconds, backoff)
+                        reconnect.seconds, backoff)
                         .onOpen {
                             if (valid()) {
                                 live = true

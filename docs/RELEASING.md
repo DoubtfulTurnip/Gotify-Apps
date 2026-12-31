@@ -35,3 +35,6 @@ The stable GitHub repository ID guard protects the existing AMO workflows when t
 ## Attribution
 
 Browser extension: fork of StewartThomson/Gotify-Ext, originally by Stewart Thomson (upstream software licence remains unresolved; no new licence claim). Android: gotify/android, MIT, copyright 2018 Gotify; exact upstream commit and licence retained in the native folder. Original Gotify artwork and Go gopher attribution is preserved in the root README. The collection is independent/unofficial and built with substantial AI assistance.
+
+
+Android-only SBOM: the hosted native CI uses the already-pinned cdxgen 12.9.3 scanner and independently checks all actual external artifacts resolved by :app:releaseRuntimeClasspath. The SBOM and coverage proof are retained as CI artifacts; no Android Dependency-Track upload occurs until a separately scoped project and credential are approved.

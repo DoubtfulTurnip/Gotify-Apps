@@ -18,6 +18,7 @@ This is a **development candidate**, not a published signed Android release. The
 - Optional loaded-message search, unread filter, grouped sorting, priority emphasis and hidden previews.
 - Private app-scoped notification broadcasts and no automatic launch of external intents.
 - Separate package name, explicit HTTP confirmation, unsigned release output by default.
+- Android notifications are optional: the inbox still works if denied, and its settings notice lets you enable them later. Exact-alarm permission is not required. Android battery and background restrictions may delay reconnects; the app reconciles missed messages when it can.
 
 ## Remaining release gates
 

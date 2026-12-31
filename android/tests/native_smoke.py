@@ -78,6 +78,21 @@ try:
     tap(find(text="Client token"))
     shell("input", "text", "fixture-client-token")
     tap(find(text="CONNECT"))
+    sdk = int(shell("getprop", "ro.build.version.sdk").strip())
+    if sdk >= 33:
+        # Denying actual Android permission must leave the inbox usable.
+        tap(find(text="Don't allow", timeout=45))
+        find(text="Backup complete", timeout=60)
+        note = find(resource_id="notification_permission_note")
+        screenshot("02a-notifications-denied")
+        tap(note)
+        assert any(n.attrib.get("package") == "com.android.settings" for n in tree().iter("node"))
+        # Grant only the disposable test package for later notification taps.
+        shell("pm", "grant", package, "android.permission.POST_NOTIFICATIONS")
+        shell("input", "keyevent", "4")
+        find(text="Backup complete", timeout=60)
+        assert not any(n.attrib.get("resource-id") == f"{package}:id/notification_permission_note" for n in tree().iter("node"))
+
     find(text="Backup complete", timeout=60)
     find(text="Read the fixture report.")
     screenshot("02-inbox")
@@ -149,6 +164,8 @@ try:
     shell("input", "keyevent", "4")
     shell("cmd", "statusbar", "expand-notifications")
     tap(find(text="First live notification", timeout=30))
+    time.sleep(2)
+    screenshot("09a-notification-tap")
     find(text="First live notification", timeout=45)
     find(text="All (2)", timeout=20)
     assert not any(n.attrib.get("text") == "Second live notification" for n in tree().iter("node"))
@@ -163,6 +180,12 @@ try:
     screenshot("10-restart")
     print("PASS: two real WebSocket streams, overlapping IDs and duplicate frame isolation, notification profile tap and process restart.")
 
+except Exception:
+    try:
+        screenshot("99-failure")
+    except Exception:
+        pass
+    raise
 finally:
     run("reverse", "--remove", "tcp:18765")
     run("reverse", "--remove", "tcp:18766")

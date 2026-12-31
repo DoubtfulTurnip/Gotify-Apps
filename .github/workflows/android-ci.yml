@@ -69,8 +69,38 @@ jobs:
           path: ${{ runner.temp }}/gotify-unsigned/*
           retention-days: 7
           if-no-files-found: error
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+      - name: Generate Android-only SBOM with pinned scanner
+        working-directory: android
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/gotify-android-sbom"
+          mkdir -p "$out"
+          version="$(sed -n 's/.*versionName = "\([0-9][0-9.]*\)".*/\1/p' app/build.gradle.kts)"
+          ./gradlew --no-daemon --offline -I tests/runtime-inventory.gradle gotifyRuntimeInventory > "$RUNNER_TEMP/gotify-runtime-inventory.txt"
+          GRADLE_ARGS=--no-daemon npx --yes @cyclonedx/cdxgen@12.9.3 \
+            -t java --spec-version 1.6 --fail-on-error \
+            --project-name Gotify-Apps-Android --project-version "$version" \
+            --output "$out/bom.json" .
+          python3 tests/validate-android-sbom.py "$out/bom.json" "$RUNNER_TEMP/gotify-runtime-inventory.txt" "$out/runtime-coverage.json"
+          printf '%s\n' "$GITHUB_SHA" > "$out/source.sha"
+          (cd "$out" && sha256sum bom.json runtime-coverage.json source.sha > checksums.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-sbom
+          path: ${{ runner.temp }}/gotify-android-sbom/*
+          retention-days: 7
+          if-no-files-found: error
+
   device:
     needs: native-check
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -82,7 +112,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Install official Android SDK and emulator
-        run: bash android/tests/install-sdk.sh "platform-tools" "emulator" "system-images;android-30;default;x86_64"
+        run: bash android/tests/install-sdk.sh "platform-tools" "emulator" "system-images;android-${{ matrix.api }};default;x86_64"
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: android-debug-test-only
@@ -101,7 +131,7 @@ jobs:
           export ANDROID_USER_HOME="$RUNNER_TEMP/gotify-android-user"
           export ANDROID_AVD_HOME="$RUNNER_TEMP/gotify-avd"
           mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
-          echo no | avdmanager create avd --force --name gotify-ci --package "system-images;android-30;default;x86_64" --path "$ANDROID_AVD_HOME/gotify-ci.avd"
+          echo no | avdmanager create avd --force --name gotify-ci --package "system-images;android-${{ matrix.api }};default;x86_64" --path "$ANDROID_AVD_HOME/gotify-ci.avd"
           test -s "$ANDROID_AVD_HOME/gotify-ci.ini"
           emulator -list-avds | grep -Fx gotify-ci
           adb start-server
@@ -123,7 +153,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: native-ui-evidence
+          name: native-ui-evidence-api-${{ matrix.api }}
           path: |
             ${{ runner.temp }}/gotify-screens/*.png
             ${{ runner.temp }}/gotify-emulator.log
