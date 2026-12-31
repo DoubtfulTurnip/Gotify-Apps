@@ -56,13 +56,10 @@
       "terser": "^5.51.3"
     },
     "@npmcli/package-json": {
-      "glob": "14.0.9"
+      "glob": "15.0.5"
     },
     "cacache": {
-      "glob": "14.0.9"
-    },
-    "glob@14": {
-      "minimatch": "11.0.25"
+      "glob": "15.0.5"
     },
     "@tufjs/models": {
       "minimatch": "11.0.25"
@@ -74,6 +71,9 @@
       "uuid": "14.0.3"
     },
     "beasties": "0.5.7",
-    "semver@7": "7.8.6"
+    "semver@7": "7.8.6",
+    "glob@15": {
+      "minimatch": "11.0.25"
+    }
   }
 }
