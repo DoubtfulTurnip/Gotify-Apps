@@ -250,7 +250,7 @@ try:
     find(text="First live notification", timeout=45)
     find(text="All (2)")
     find(text="Live", timeout=45)
-    find(text="? Backups (1)")
+    find(text="\u2605 Backups (1)")
     screenshot("10-restart")
     print("PASS: two real WebSocket streams, overlapping IDs and duplicate frame isolation, notification profile tap and process restart.")
     # Optional presentation settings are off until chosen.
