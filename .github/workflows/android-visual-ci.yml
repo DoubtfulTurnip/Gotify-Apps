@@ -36,14 +36,22 @@ jobs:
           # GitHub-hosted runner hardware acceleration is required.
           test -c /dev/kvm
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          echo no | avdmanager create avd --force --name gotify-ci --package "system-images;android-30;default;x86_64"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/gotify-android-user"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/gotify-avd"
+          mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name gotify-ci --package "system-images;android-30;default;x86_64" --path "$ANDROID_AVD_HOME/gotify-ci.avd"
+          test -s "$ANDROID_AVD_HOME/gotify-ci.ini"
+          emulator -list-avds | grep -Fx gotify-ci
+          adb start-server
           python3 tests/fixture_server.py > "$RUNNER_TEMP/gotify-fixture.log" 2>&1 &
           fixture=$!
           emulator -avd gotify-ci -port 5556 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect > "$RUNNER_TEMP/gotify-emulator.log" 2>&1 &
           emu=$!
           trap 'kill "$fixture" "$emu" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 60); do
+            if ! kill -0 "$emu" 2>/dev/null; then tail -80 "$RUNNER_TEMP/gotify-emulator.log"; exit 1; fi
             state="$(timeout 4 adb -s emulator-5556 shell getprop sys.boot_completed 2>/dev/null || true)"
+            echo "Emulator boot attempt $attempt: ${state:-pending}"
             if [[ "$state" = 1 ]]; then break; fi
             sleep 4
           done
