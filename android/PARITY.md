@@ -22,7 +22,7 @@ battery restrictions, foreground service and notification channels remain native
 
 ## Verified native device evidence
 
-Hosted hardware-emulator run [52881433560](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/runs/52881433560) passed real token login, clean Markdown, fallback REST catch-up, exact unread counts, application filter and mark-app-read, and pinning an app with zero unread. Five real synthetic screenshots were visually reviewed; representative captures are in [docs/images](docs/images). Other table items remain release gates.
+Hosted hardware-emulator run [52881433560](https://github.com/DoubtfulTurnip/Gotify-Apps/actions/runs/52881433560) passed real token login, clean Markdown, fallback REST catch-up, exact unread counts, application filter and mark-app-read, and pinning an app with zero unread. Five real synthetic screenshots were visually reviewed; representative captures are in [docs/images](docs/images). Other table items remain release gates.
 
 ## Build and release constraints
 

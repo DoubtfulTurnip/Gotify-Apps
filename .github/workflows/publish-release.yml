@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'DoubtfulTurnip/Gotify-Ext'
+    if: github.repository_id == '1168086007' # Stable repository identity survives rename
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}

@@ -6,12 +6,12 @@
 
 **Independent clients for your self-hosted Gotify notifications.**
 
-[![Latest signed browser release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Ext?filter=v%2A&label=browser%20release)](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest)
-[![CI](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml)
+[![Latest signed browser release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Apps?filter=v%2A&label=browser%20release)](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/latest)
+[![CI](https://github.com/DoubtfulTurnip/Gotify-Apps/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DoubtfulTurnip/Gotify-Apps/actions/workflows/ci.yml)
 ![Firefox and LibreWolf](https://img.shields.io/badge/browser-Firefox%20%7C%20LibreWolf-6b65b9)
 ![Android status](https://img.shields.io/badge/Android-development%20candidate-3ddc84)
 
-[Browser download](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Ext/issues)
+[Browser download](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/latest) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Apps/issues)
 
 </div>
 
@@ -135,9 +135,9 @@ See [BUILD.md](BUILD.md) for more details.
 
 ## Contributing and security
 
-- Use the [issue tracker](https://github.com/DoubtfulTurnip/Gotify-Ext/issues) for reproducible bugs and feature requests. Include the extension and server versions, browser, and redacted error details.
+- Use the [issue tracker](https://github.com/DoubtfulTurnip/Gotify-Apps/issues) for reproducible bugs and feature requests. Include the extension and server versions, browser, and redacted error details.
 - Run the test suite and build before opening a pull request. Never include real client tokens, URLs, notification content or browser profiles in test fixtures or issue reports.
-- For suspected security issues, use GitHub's [private vulnerability reporting](https://github.com/DoubtfulTurnip/Gotify-Ext/security) where available; do not post sensitive details publicly.
+- For suspected security issues, use GitHub's [private vulnerability reporting](https://github.com/DoubtfulTurnip/Gotify-Apps/security) where available; do not post sensitive details publicly.
 - The extension's browser permission prompt is scoped to the selected server. It does not request unrestricted server-side CORS or transmit credentials to unrelated hosts.
 
 ## Credits and licensing
@@ -148,7 +148,7 @@ The artwork comes from [gotify/logo](https://github.com/gotify/logo) and is dist
 
 The native Android subtree is based on the MIT-licensed [gotify/android](https://github.com/gotify/android) project, copyright © 2018 Gotify and its contributors. Its [original MIT licence](android/LICENSE) and exact [source provenance](android/UPSTREAM.md) are preserved. No repository-wide licence is asserted.
 
-No repository-wide software licence is declared in either this fork or its upstream repository. The artwork licence applies to the artwork only, not the extension source code. Dependencies retain their respective licences.
+No repository-wide software licence is declared for the browser extension or its upstream repository. The artwork licence applies to the artwork only, not the extension source code. Dependencies retain their respective licences.
 
 ## Maintainer note
 
