@@ -65,6 +65,7 @@ try:
     # No personal emulator data: ensure the installed test package is isolated.
     shell("pm", "clear", package)
     run("reverse", "tcp:18765", "tcp:18765")
+    run("reverse", "tcp:18766", "tcp:18766")
     shell("am", "start", "-n", f"{package}/com.github.gotify.init.InitializationActivity")
     find(resource_id="gotify_url_editext")
     screenshot("01-login")
@@ -109,5 +110,59 @@ try:
     find(text="★ Backups (0)")
     screenshot("05-pinned-app")
     print("PASS: native token setup, clean Markdown, periodic REST recovery, exact unread counts, app filtering, mark-read and pinning.")
+    # Configure an independent server with the same application and message IDs.
+    def seed(port, route, token):
+        with urlopen(Request(f"http://127.0.0.1:{port}/test/{route}", method="POST",
+                             headers={"X-Gotify-Key": token}), timeout=5) as reply:
+            assert reply.status == 200
+
+    seed(18765, "enable", "fixture-client-token")
+    tap(find(desc="More options"))
+    tap(find(text="Servers"))
+    tap(find(text="Add server…"))
+    find(resource_id="gotify_url_editext")
+    tap(find(resource_id="gotify_url_editext"))
+    shell("input", "text", "http://127.0.0.1:18766")
+    tap(find(resource_id="checkurl"))
+    tap(find(text="I UNDERSTAND"))
+    tap(find(resource_id="token_login"))
+    tap(find(text="Client token"))
+    shell("input", "text", "second-fixture-token")
+    tap(find(text="CONNECT"))
+    find(text="Second Backup complete", timeout=60)
+    find(text="Live", timeout=60)
+    find(text="All (0)")
+    assert not any(n.attrib.get("text") == "Fresh health notice" for n in tree().iter("node"))
+    screenshot("06-second-server")
+    # Equal numeric message IDs, duplicate frames and inactive-profile delivery.
+    seed(18765, "live", "fixture-client-token")
+    seed(18766, "live", "second-fixture-token")
+    find(text="Second live notification", timeout=20)
+    find(text="All (1)", timeout=20)
+    assert not any(n.attrib.get("text") == "First live notification" for n in tree().iter("node"))
+    screenshot("07-second-live")
+    tap(find(desc="More options"))
+    tap(find(text="Servers"))
+    find(text="http://127.0.0.1:18765 (2)", timeout=20)
+    find(text="http://127.0.0.1:18766 (1)", timeout=20)
+    screenshot("08-isolated-counts")
+    shell("input", "keyevent", "4")
+    shell("cmd", "statusbar", "expand-notifications")
+    tap(find(text="First live notification", timeout=30))
+    find(text="First live notification", timeout=45)
+    find(text="All (2)", timeout=20)
+    assert not any(n.attrib.get("text") == "Second live notification" for n in tree().iter("node"))
+    screenshot("09-notification-switch")
+    # Terminate only the test package and relaunch: persist counts, pins and profile.
+    shell("am", "force-stop", package)
+    shell("am", "start", "-n", f"{package}/com.github.gotify.init.InitializationActivity")
+    find(text="First live notification", timeout=45)
+    find(text="All (2)")
+    find(text="Live", timeout=45)
+    find(text="? Backups (1)")
+    screenshot("10-restart")
+    print("PASS: two real WebSocket streams, overlapping IDs and duplicate frame isolation, notification profile tap and process restart.")
+
 finally:
     run("reverse", "--remove", "tcp:18765")
+    run("reverse", "--remove", "tcp:18766")
