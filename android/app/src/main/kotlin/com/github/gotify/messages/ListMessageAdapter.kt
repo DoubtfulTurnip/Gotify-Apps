@@ -90,7 +90,7 @@ internal class ListMessageAdapter(
         holder.message.maxLines = if (isExpanded) Int.MAX_VALUE else 2
         holder.message.visibility = if (!isExpanded && InboxPreferences.displayOption(context, "hide_previews")) View.GONE else View.VISIBLE
         holder.message.autoLinkMask = 0
-        if (Extras.useMarkdown(message.message) && isExpanded) {
+        if (Extras.useMarkdown(message.message)) {
             (if (showImages) markwonWithImages else markwon).setMarkdown(holder.message, message.message.message)
         } else {
             val text = SpannableString(message.message.message)
@@ -110,19 +110,17 @@ internal class ListMessageAdapter(
             val pos = holder.adapterPosition
             if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos)
         }
-        holder.loadImages.visibility = if (isExpanded && !showImages && Extras.useMarkdown(message.message)) View.VISIBLE else View.GONE
+        holder.loadImages.visibility = if (isExpanded && !showImages && Extras.useMarkdown(message.message) && message.message.message.contains("![")) View.VISIBLE else View.GONE
         holder.loadImages.setOnClickListener {
             explicitImages.add(id)
             val pos = holder.adapterPosition
             if (pos != RecyclerView.NO_POSITION) notifyItemChanged(pos)
         }
-        holder.image.setImageResource(R.drawable.ic_placeholder)
-        if (message.image != null) {
-            val url = InboxPreferences.safeAppImage("${settings.url}/", message.image)
-            holder.image.load(url, imageLoader) {
-                error(R.drawable.ic_alarm)
-                placeholder(R.drawable.ic_placeholder)
-            }
+        val imageUrl = InboxPreferences.safeAppImage("${settings.url}/", message.image)
+        holder.image.load(imageUrl, imageLoader) {
+            error(R.drawable.ic_app_notification)
+            fallback(R.drawable.ic_app_notification)
+            placeholder(R.drawable.ic_app_notification)
         }
 
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)

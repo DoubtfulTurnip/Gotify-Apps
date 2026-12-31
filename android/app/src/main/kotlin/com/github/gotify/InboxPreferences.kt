@@ -15,7 +15,7 @@ internal object InboxPreferences {
         PreferenceManager.getDefaultSharedPreferences(context).getBoolean(key, false)
 
     fun safeAppImage(base: String, image: String?): String? {
-        if (image == null) return null
+        if (image.isNullOrBlank()) return null
         val origin = base.toHttpUrlOrNull() ?: return null
         val url = origin.resolve(image) ?: return null
         return if (url.scheme == origin.scheme && url.host == origin.host &&

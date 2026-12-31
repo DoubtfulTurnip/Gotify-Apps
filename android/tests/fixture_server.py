@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only synthetic Gotify REST fixture for an isolated native emulator."""
+"""In-memory synthetic Gotify REST fixture for an isolated native emulator."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit, parse_qs
 import json
@@ -28,6 +28,18 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self):
+        # Test-only in-memory event injection on loopback; not a Gotify write endpoint.
+        if self.path != "/test/seed":
+            return self.reply(404, {"error": "No fixture route"})
+        if self.headers.get("X-Gotify-Key") != TOKEN:
+            return self.reply(401, {"error": "Unauthenticated fixture client"})
+        if not any(m["id"] == 104 for m in MESSAGES):
+            MESSAGES[0:0] = [
+                {"id": 104, "appid": 2, "title": "Fresh health notice", "message": "Synthetic check passed.", "priority": 8, "date": STAMP, "extras": {}},
+                {"id": 103, "appid": 1, "title": "Fresh backup notice", "message": "Synthetic backup passed.", "priority": 5, "date": STAMP, "extras": {}},
+            ]
+        return self.reply(200, {"seeded": True})
     def do_GET(self):
         parsed = urlsplit(self.path)
         if parsed.path == "/gotifyinfo":

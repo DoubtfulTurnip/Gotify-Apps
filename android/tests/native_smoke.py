@@ -4,6 +4,7 @@ import argparse
 import re
 import subprocess
 import time
+from urllib.request import Request, urlopen
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -29,19 +30,21 @@ def tree():
     shell("uiautomator", "dump", "/sdcard/gotify-ext-smoke.xml")
     return ET.fromstring(shell("cat", "/sdcard/gotify-ext-smoke.xml"))
 
-def find(resource_id=None, text=None, timeout=35):
+def find(resource_id=None, text=None, desc=None, timeout=35):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
             for node in tree().iter("node"):
                 if resource_id and node.attrib.get("resource-id") == f"{package}:id/{resource_id}":
                     return node
+                if desc and node.attrib.get("content-desc", "").casefold() == desc.casefold():
+                    return node
                 if text and node.attrib.get("text", "").casefold() == text.casefold():
                     return node
         except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             pass
         time.sleep(.5)
-    raise AssertionError(f"UI element absent: {resource_id or text}")
+    raise AssertionError(f"UI element absent: {resource_id or text or desc}")
 
 def tap(node):
     bounds = list(map(int, re.findall(r"\d+", node.attrib["bounds"])))
@@ -63,8 +66,9 @@ try:
     shell("pm", "clear", package)
     run("reverse", "tcp:18765", "tcp:18765")
     shell("am", "start", "-n", f"{package}/com.github.gotify.init.InitializationActivity")
-    tap(find(resource_id="gotify_url_editext"))
+    find(resource_id="gotify_url_editext")
     screenshot("01-login")
+    tap(find(resource_id="gotify_url_editext"))
     shell("input", "text", "http://127.0.0.1:18765")
     tap(find(resource_id="checkurl"))
     # The synthetic fixture uses loopback-only HTTP deliberately.
@@ -74,6 +78,7 @@ try:
     shell("input", "text", "fixture-client-token")
     tap(find(text="CONNECT"))
     find(text="Backup complete", timeout=60)
+    find(text="Read the fixture report.")
     screenshot("02-inbox")
     tap(find(text="Backup complete"))
     find(text="Read the fixture report.")
@@ -83,6 +88,26 @@ try:
     status = find(resource_id="connection_status").attrib.get("text")
     assert status in ("Periodic checks", "Reconnecting", "Connecting"), f"Unexpected status: {status}"
     find(resource_id="app_filters")
-    print("PASS: native token setup, fixture inbox, and expanded Markdown message.")
+    find(text="All (0)")
+    # Inject two synthetic messages only after baseline/authentication; REST fallback
+    # must collect each exactly once without a working websocket.
+    with urlopen(Request("http://127.0.0.1:18765/test/seed", method="POST",
+                         headers={"X-Gotify-Key": "fixture-client-token"}), timeout=5) as reply:
+        assert reply.status == 200
+    find(text="All (2)", timeout=100)
+    tap(find(text="Backups (1)"))
+    find(text="Fresh backup notice")
+    assert not any(n.attrib.get("text") == "Fresh health notice" for n in tree().iter("node"))
+    screenshot("04-filtered-app")
+    tap(find(desc="More options"))
+    tap(find(text="Mark app read"))
+    find(text="All (1)")
+    tap(find(desc="More options"))
+    tap(find(text="Pin app"))
+    find(text="★ Backups (0)")
+    tap(find(text="All (1)"))
+    find(text="★ Backups (0)")
+    screenshot("05-pinned-app")
+    print("PASS: native token setup, clean Markdown, periodic REST recovery, exact unread counts, app filtering, mark-read and pinning.")
 finally:
     run("reverse", "--remove", "tcp:18765")

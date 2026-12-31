@@ -234,7 +234,7 @@ internal class MessagesActivity :
             viewModel.targetReferences.add(t)
             val request = ImageRequest.Builder(this)
                 .data(InboxPreferences.safeAppImage(viewModel.settings.url + "/", app.image))
-                .error(R.drawable.ic_alarm)
+                .error(R.drawable.ic_app_notification)
                 .placeholder(R.drawable.ic_placeholder)
                 .size(100, 100)
                 .target(t)
@@ -272,7 +272,7 @@ internal class MessagesActivity :
                 filterTargets.add(target)
                 CoilInstance.get(this).enqueue(ImageRequest.Builder(this)
                     .data(InboxPreferences.safeAppImage(viewModel.settings.url + "/", app.image))
-                    .size(72, 72).placeholder(R.drawable.ic_placeholder).error(R.drawable.ic_alarm)
+                    .size(72, 72).placeholder(R.drawable.ic_placeholder).error(R.drawable.ic_app_notification)
                     .target(target).build())
             }
         binding.connectionStatus.text = InboxPreferences.connectionStatus(this)
