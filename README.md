@@ -2,19 +2,19 @@
 
 <img src="src/assets/logo-128.png" width="88" alt="Gotify Notifications logo">
 
-# Gotify Notifications
+# Gotify Apps
 
-**A compact, dependable browser inbox for your self-hosted Gotify server.**
+**Independent apps for your self-hosted Gotify server.**
 
-[![Latest signed release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Ext?label=release)](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest)
-[![CI](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml)
+[![Latest signed release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Apps?label=release)](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/latest)
+[![CI](https://github.com/DoubtfulTurnip/Gotify-Apps/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DoubtfulTurnip/Gotify-Apps/actions/workflows/ci.yml)
 ![Firefox and LibreWolf](https://img.shields.io/badge/browser-Firefox%20%7C%20LibreWolf-6b65b9)
 
-[Download latest signed XPI](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Ext/issues)
+[Download latest signed XPI](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/latest) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Apps/issues)
 
 </div>
 
-A streamlined browser extension for [Gotify](https://gotify.net/), with secure setup, reliable background recovery and a clean inbox. No additional server software required.
+Gotify Apps is an independent, unofficial collection of clients for [Gotify](https://gotify.net/). The browser extension is available now, with a compact inbox, secure setup and background recovery. An Android companion app is in development; it is not yet available for download. No additional server software is required for the browser extension.
 
 | Compact inbox | Image and privacy settings | Secure setup |
 | :---: | :---: | :---: |
@@ -24,6 +24,7 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 
 ## Contents
 
+- [Downloads](#downloads)
 - [Features](#features)
 - [Installation](#installation)
 - [Connect to your server](#connect-to-your-server)
@@ -32,7 +33,16 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 - [Markdown](#markdown)
 - [Building from source](#building-from-source)
 - [Contributing and security](#contributing-and-security)
-- [Credits](#credits)
+- [Credits and licensing](#credits-and-licensing)
+
+## Downloads
+
+| App | Platform | Availability |
+| --- | --- | --- |
+| Gotify Notifications | Firefox and LibreWolf | [Signed browser release](../../releases/latest) |
+| Gotify Android companion | Android | In development; not yet released |
+
+Browser extension updates continue using the existing add-on identity. Android releases will use separate versioning and signing so a mobile release does not interrupt browser updates.
 
 ## Features
 
@@ -107,18 +117,18 @@ See [BUILD.md](BUILD.md) for more details.
 
 ## Contributing and security
 
-- Use the [issue tracker](https://github.com/DoubtfulTurnip/Gotify-Ext/issues) for reproducible bugs and feature requests. Include the extension and server versions, browser, and redacted error details.
+- Use the [issue tracker](https://github.com/DoubtfulTurnip/Gotify-Apps/issues) for reproducible bugs and feature requests. Include the extension and server versions, browser, and redacted error details.
 - Run the test suite and build before opening a pull request. Never include real client tokens, URLs, notification content or browser profiles in test fixtures or issue reports.
-- For suspected security issues, use GitHub's [private vulnerability reporting](https://github.com/DoubtfulTurnip/Gotify-Ext/security) where available; do not post sensitive details publicly.
+- For suspected security issues, use GitHub's [private vulnerability reporting](https://github.com/DoubtfulTurnip/Gotify-Apps/security) where available; do not post sensitive details publicly.
 - The extension's browser permission prompt is scoped to the selected server. It does not request unrestricted server-side CORS or transmit credentials to unrelated hosts.
 
 ## Credits and licensing
 
-This is a fork of [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext), originally created by Stewart Thomson. This extension is an unofficial Gotify client and is not affiliated with the Gotify project.
+The browser extension is a fork of [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext), originally created by Stewart Thomson. The planned Android companion builds on [gotify/android](https://github.com/gotify/android), whose original developers are credited; the upstream MIT licence will be retained alongside that code when added. Gotify Apps is unofficial and is not affiliated with the Gotify project.
 
 The artwork comes from [gotify/logo](https://github.com/gotify/logo) and is distributed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The original Go gopher was designed by [Renée French](https://reneefrench.blogspot.com/). The upstream logo project also credits Choi Wong and Pander Musubi for the notification icon. The extension uses browser-icon-sized copies of the artwork.
 
-No repository-wide software licence is declared in either this fork or its upstream repository. The artwork licence applies to the artwork only, not the extension source code. Dependencies retain their respective licences.
+No repository-wide software licence is declared for the browser extension or its upstream repository. The artwork licence applies to the artwork only, not the extension source code. Dependencies retain their respective licences.
 
 ## Maintainer note
 
