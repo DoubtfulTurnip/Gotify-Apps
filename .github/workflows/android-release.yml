@@ -1,6 +1,5 @@
 name: Android release
-# Inactive example: install only after owner authorizes signing activation and
-# dedicated environment secrets/fingerprint are provisioned.
+# Main-only release path with dedicated Android signing secrets and pinned certificate.
 on:
   workflow_run:
     workflows: ['Android CI']

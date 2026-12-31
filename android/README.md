@@ -1,13 +1,13 @@
-# Gotify Ext for Android (development candidate)
+# Gotify Ext for Android
 
 Native Android client based on Gotify Android 2.10.1. Independent application
 ID: `io.github.doubtfulturnip.gotifyext`. Android source is MIT-licensed
 ([LICENSE](LICENSE)); see [provenance](UPSTREAM.md). This is not an official
 Gotify release or a replacement for an installed official Gotify APK.
 
-This is a **development candidate**, not a published signed Android release. The hosted native build and hardware-emulator smoke test have passed; remaining release gates are listed below. The browser version remains unchanged.
+Install from the [Android release page](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/tag/android-v0.1.0) once the signing workflow has published the APK and SHA-256 file. This is a separate release series; the browser version stays unchanged. Hosted native build and hardware-emulator smoke tests passed on API 30, 35 and 36.
 
-## Candidate changes
+## Features
 
 - Local unread IDs and per-application counts; mark all or one app read without deleting.
 - Pinned applications and remembered sorting.
@@ -20,7 +20,7 @@ This is a **development candidate**, not a published signed Android release. The
 - Separate package name, explicit HTTP confirmation, unsigned release output by default.
 - Android notifications are optional: the inbox still works if denied, and its settings notice lets you enable them later. Exact-alarm permission is not required. Android battery and background restrictions may delay reconnects; the app reconciles missed messages when it can.
 
-## Remaining release gates
+## Build, verification and limitations
 
 See [PARITY.md](PARITY.md). Build with Android SDK 36 and JDK 21:
 
@@ -32,4 +32,4 @@ Use a synthetic Gotify server and an Android emulator/device. Capture and inspec
 real Android screenshots before release packaging. Do not enter real tokens or
 notification content in screenshots. Do not install an unofficial signed build
 over the official Gotify APK. OIDC callback is `gotifyext://oidc/callback` and
-requires compatible Gotify server registration; verify before release.
+requires compatible Gotify server registration; end-to-end OIDC compatibility has not been tested in this release. Full device reboot, Doze policies and vendor-specific battery restrictions have not been validated; use the tested client-token setup for the initial release. See the [cross-platform contract](PARITY.md).

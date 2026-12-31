@@ -9,9 +9,9 @@
 [![Latest signed browser release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Apps?filter=v%2A&label=browser%20release)](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/latest)
 [![CI](https://github.com/DoubtfulTurnip/Gotify-Apps/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DoubtfulTurnip/Gotify-Apps/actions/workflows/ci.yml)
 ![Firefox and LibreWolf](https://img.shields.io/badge/browser-Firefox%20%7C%20LibreWolf-6b65b9)
-![Android status](https://img.shields.io/badge/Android-development%20candidate-3ddc84)
+[![Android release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Apps?filter=android-v%2A&label=Android%20release)](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/tag/android-v0.1.0)
 
-[Browser download](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/latest) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Apps/issues)
+[Browser download](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/latest) · [Android download](https://github.com/DoubtfulTurnip/Gotify-Apps/releases/tag/android-v0.1.0) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Apps/issues)
 
 </div>
 
@@ -22,7 +22,7 @@ An unofficial collection of clients for [Gotify](https://gotify.net/). Connect t
 | App | Availability | Download and guide |
 | :--- | :--- | :--- |
 | Gotify Notifications | Firefox and LibreWolf; signed **v0.8.1** | [Latest signed XPI](../../releases/latest) · [Setup](#connect-to-your-server) |
-| Gotify Ext for Android | Native Android 8.0+; development candidate | [Android guide](android/README.md) · No signed public APK yet |
+| Gotify Ext for Android | Native Android 8.0+; separate signed release series | [Android release](../../releases/tag/android-v0.1.0) · [Android guide](android/README.md) |
 
 The apps share feature goals, but retain independent versions, application identifiers and platform-appropriate signing. Android release tags use `android-v*`; browser version tags stay `v*`. Android releases will not replace the latest Firefox download. [Release and maintenance guide](docs/RELEASING.md).
 
@@ -110,7 +110,7 @@ Send messages with the Gotify extra `client::display.contentType` set to `text/m
 
 ## Native Android
 
-The native app is based on upstream Gotify Android and is a **development candidate**, not a released APK. It uses a separate application identity, Android Keystore-protected tokens, per-server state, live and periodic checks, local unread counts and application pins. Hardware-emulator CI has verified token setup, Markdown display, missed-message recovery, app filtering, mark-read and pinning with synthetic messages.
+The native app is based on upstream Gotify Android. It uses a separate application identity, Android Keystore-protected tokens, per-server state, live and periodic checks, local unread counts and application pins. Hardware-emulator CI on Android API 30, 35 and 36 verified token setup, Markdown, missed-message recovery, app filtering, mark-read, pinned apps, independent server counts, system-notification navigation, process restart and optional grouping/actions using synthetic messages. For release status and known limitations, use the Android release and guide links above.
 
 | Setup | Inbox | Application pins |
 | :---: | :---: | :---: |
@@ -118,7 +118,7 @@ The native app is based on upstream Gotify Android and is a **development candid
 
 *Actual Android emulator screenshots use synthetic test data only.*
 
-See the [Android guide](android/README.md) and [cross-platform feature contract](android/PARITY.md) for verified capabilities and release gates. Do not install a debug APK as a daily-use release.
+See the [Android guide](android/README.md) and [cross-platform feature contract](android/PARITY.md) for verified capabilities and known limitations. Do not install a debug APK as a daily-use release.
 ## Building from source
 
 Requires Node.js 22 or newer supported by the Angular version in the lockfile.

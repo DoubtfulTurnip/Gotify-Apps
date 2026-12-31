@@ -16,17 +16,17 @@ Browser releases continue using the existing Mozilla unlisted signing and public
 3. All required checks must pass. Fix unrelated dependency failures separately; never lower or bypass audit checks. Retain original third-party credits and licences.
 4. Publish via the app's dedicated signing workflow, with verifiable assets and checksums from the exact reviewed commit. Confirm package identity, version, signature, tag and asset digests. No test/debug-signed APK is a release.
 
-## Android signing activation (requires separate owner approval)
+## Android signing and recovery
 
-The [Android release example](../android/android-release.yml.example) is **inactive**. Native CI compiles both a debug APK for emulator verification and an aligned unsigned release APK. Only successful main-push CI can retain the unsigned release candidate. A production workflow may be activated by moving the example into `.github/workflows/android-release.yml` *after* broader native acceptance and key provisioning; the main-only workflow then triggers after successful Android CI, uses the exact verified main run/artifact, and skips an already-published version. Manual dispatch on main can retry only against a successful exact main-push Android CI run. Existing draft/tag inconsistencies fail closed for review.
+The [Android release workflow](../.github/workflows/android-release.yml) is reviewed separately from native app code. Native CI compiles both a debug APK for emulator verification and an aligned unsigned release APK. Only successful main-push CI can retain the unsigned release candidate. The main-only workflow triggers after successful Android CI, uses the exact verified main run/artifact, and skips an already-published version. Manual dispatch on main can retry only against a successful exact main-push Android CI run. Existing draft/tag inconsistencies fail closed for review.
 
 1. Create a **dedicated new PKCS#12 signing identity** for this Android package, with a strong password and generic non-personal certificate subject (for example, organization Gotify Apps, common name Gotify Ext Android). Never reuse the official Gotify, GiftGoblin or browser identity/key.
 2. Securely store a recoverable encrypted copy of the key and password in the owner's authorized vault/offline backup; never put a private key in source, screenshots, logs or chat. The same private key is essential for future in-place Android updates.
 3. Create a protected GitHub environment named `gotify-android-release`, permitted only from the main branch. Configure environment secrets `GOTIFY_ANDROID_KEYSTORE_BASE64`, `GOTIFY_ANDROID_KEYSTORE_PASSWORD` and `GOTIFY_ANDROID_KEY_ALIAS`. Do not configure this environment for pull requests. Set the public certificate's 64-character lowercase SHA-256 fingerprint as repository Actions variable `GOTIFY_ANDROID_CERT_SHA256`; verify it independently against the intended new certificate.
-4. Choose the environment approval policy explicitly. Initial signing should be inspected by the owner; once acceptance, identity and workflow are reviewed, main-only automated releases can run without a repeated manual approval if the owner prefers. No raw credential is needed by the AI or in the publishing job.
-5. Activate the reviewed workflow and verify an exact successful Android CI main push before the first signed publication. Signing checks the pre-approved certificate, APK identity/versionCode/versionName, exact source SHA and checksum; publishing rechecks signature and certificate, upload digests and immutable tag.
+4. Keep the dedicated environment restricted to the main branch. The owner has approved automated signed Android releases with an independent signing identity and recoverable backup. Any future key rotation, access-policy change or new app identity needs separate review. No raw credential is needed by the AI or in the publishing job.
+5. Verify an exact successful Android CI main push before signed publication. Signing checks the pre-approved certificate, APK identity/versionCode/versionName, exact source SHA and checksum; publishing rechecks signature and certificate, upload digests and immutable tag.
 
-No real signing key, secrets, release or environment change is made by the development candidate. An unsigned release build is only a CI verification artifact.
+Signing values live only in the owner-controlled vault backup and scoped GitHub environment. An unsigned release build is only a CI verification artifact.
 
 ## Repository rename
 

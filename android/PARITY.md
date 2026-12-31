@@ -22,7 +22,9 @@ battery restrictions, foreground service and notification channels remain native
 
 ## Verified native device evidence
 
-Hosted hardware-emulator run [52881433560](https://github.com/DoubtfulTurnip/Gotify-Apps/actions/runs/52881433560) passed real token login, clean Markdown, fallback REST catch-up, exact unread counts, application filter and mark-app-read, and pinning an app with zero unread. Five real synthetic screenshots were visually reviewed; representative captures are in [docs/images](docs/images). Other table items remain release gates.
+Hosted hardware-emulator run [52896912428](https://github.com/DoubtfulTurnip/Gotify-Apps/actions/runs/52896912428) passed all native jobs (API 30, 35 and 36). It exercised real token login, clean Markdown, fallback REST catch-up, exact unread counts, application filtering, mark-app-read, pinned apps with zero unread, concurrent live connections to two independent synthetic servers with overlapping IDs and duplicate frames, actual system notification routing, process restart, optional grouping and copy actions, cancellation of destructive actions, bulk mark-all-read, and background reconnection after both established streams were dropped. API 35 and 36 also exercised notification denial and the system settings handoff. API 36 visual inspection included setup, denied-notification inbox, background recovery and isolated counts; representative actual screenshots are in [docs/images](docs/images).
+
+This is a version 0.1 milestone rather than a claim of complete behavioural parity. Full device reboot, forced Doze, vendor-specific background restrictions, real OIDC provider compatibility, TalkBack, all image/preview variants and very large paginated backlogs remain follow-up verification. The token-first connection and tested core inbox/recovery workflow are available without OIDC. Android background restrictions can delay delivery; missed messages are reconciled when the app can run.
 
 ## Build and release constraints
 
@@ -34,4 +36,4 @@ unsigned APK; publish must verify the pinned certificate, package ID, version,
 checksum and immutable tag. Set Android release as not-latest so browser
 download links remain valid. Retain source licence and upstream attribution.
 
-Native compilation, lint and screenshot evidence must be recorded separately for the exact candidate. Pure Java checks alone do not establish Android runtime parity. Do not publish until the remaining rows are verified.
+Native compilation, lint and screenshot evidence must be recorded separately for the exact candidate. Pure Java checks alone do not establish Android runtime parity. Do not claim untested rows as verified; run the native gates and review actual screenshots before each release, and disclose known limitations.
