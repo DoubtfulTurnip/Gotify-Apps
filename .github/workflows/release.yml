@@ -20,7 +20,7 @@ concurrency:
 jobs:
   prepare:
     timeout-minutes: 5
-    if: github.repository == 'DoubtfulTurnip/Gotify-Ext'
+    if: github.repository_id == '1168086007' # Stable repository identity survives rename
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
