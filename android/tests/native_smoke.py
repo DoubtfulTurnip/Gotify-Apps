@@ -3,7 +3,6 @@
 import argparse
 import re
 import subprocess
-import struct
 import time
 from urllib.request import Request, urlopen
 from pathlib import Path
@@ -59,7 +58,12 @@ def tap(node):
 
 
 def tap_system_notification(title):
-    deadline = time.monotonic() + 35
+    # Android automatically collapses multiple notifications from this package
+    # into a summary. Clicking that summary opens the current app, not the
+    # per-message PendingIntent. Expand it and tap the actual child notification.
+    deadline = time.monotonic() + 50
+    expanded = False
+    time.sleep(2)
     while time.monotonic() < deadline:
         try:
             root = tree()
@@ -72,14 +76,32 @@ def tap_system_notification(title):
                 while node in parents and node.attrib.get("clickable") != "true":
                     node = parents[node]
                 assert node.attrib.get("clickable") == "true", "Notification row not clickable"
-                screenshot("09-shade")
-                print("Synthetic notification bounds:", node.attrib.get("resource-id"), node.attrib.get("bounds"))
+                titles = {n.attrib.get("text", "") for n in node.iter("node")}
+                if "Second live notification" in titles or "Fresh health notice" in titles:
+                    assert not expanded, "System notification group did not expand"
+                    screenshot("09-grouped-shade")
+                    expand = next((n for n in node.iter("node")
+                                   if "expand_button" in n.attrib.get("resource-id", "") or
+                                   n.attrib.get("content-desc", "").casefold().startswith("expand")), None)
+                    if expand is not None:
+                        tap(expand)
+                    else:
+                        # The observed Android 30 collapsed group has a chevron
+                        # at its top-right. Bound the tap to this actual group.
+                        bounds = list(map(int, re.findall(r"-?\d+", node.attrib["bounds"])))
+                        shell("input", "tap", str(bounds[2] - 27), str(bounds[1] + 27))
+                    expanded = True
+                    time.sleep(2)
+                    continue
+                screenshot("09-individual-notification")
+                print("Synthetic individual notification bounds:", node.attrib.get("resource-id"), node.attrib.get("bounds"))
                 tap(node)
                 return
         except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             pass
         time.sleep(.5)
-    raise AssertionError("Actual system notification card absent")
+    raise AssertionError("Actual individual system notification card absent")
+
 def screenshot(name):
     png = run("exec-out", "screencap", "-p").stdout
     if not png.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -110,27 +132,29 @@ try:
     tap(find(text="CONNECT"))
     sdk = int(shell("getprop", "ro.build.version.sdk").strip())
     if sdk >= 33:
-        # Denying actual Android permission must leave the inbox usable.
-        try:
-            deny = find(resource_id="system:permission_deny_button", timeout=20)
-        except AssertionError:
-            deny = find(text="Don't allow", timeout=20)
+        # Wait for the actual system overlay to finish its transition. The
+        # accessibility tree may expose the permission button before rendering.
+        find(resource_id="system:permission_deny_button", timeout=35)
+        time.sleep(3)
+        deny = find(resource_id="system:permission_deny_button", timeout=20)
         screenshot("02-permission-prompt")
         print("Synthetic denial button bounds:", deny.attrib.get("resource-id"), deny.attrib.get("bounds"))
         tap(deny)
         time.sleep(2)
-        # Some Android 35 emulator permission overlays ignore the first tap.
-        # Use the captured fixture's known button position only if the actual
-        # permission controller is still foreground, never a real device.
-        activities = shell("dumpsys", "activity", "activities")
-        if any("permissioncontroller" in line.lower() and "resumed" in line.lower() for line in activities.splitlines()):
-            png = run("exec-out", "screencap", "-p").stdout
-            width, height = struct.unpack(">II", png[16:24])
-            shell("input", "tap", str(width // 2), str(round(height * .625)))
+        # Retry only if this same real system permission button still exists.
+        try:
+            deny = find(resource_id="system:permission_deny_button", timeout=5)
+        except AssertionError:
+            pass
+        else:
+            screenshot("02-permission-still-open")
+            tap(deny)
+            time.sleep(2)
         find(text="Backup complete", timeout=60)
         note = find(resource_id="notification_permission_note")
         screenshot("02a-notifications-denied")
         tap(note)
+        time.sleep(2)
         assert any(n.attrib.get("package") == "com.android.settings" for n in tree().iter("node"))
         # Grant only the disposable test package for later notification taps.
         shell("pm", "grant", package, "android.permission.POST_NOTIFICATIONS")
