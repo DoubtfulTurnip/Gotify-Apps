@@ -89,7 +89,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Sec-WebSocket-Accept", accept)
             self.end_headers()
             self.close_connection = True
-            while True:
+            while self.fixture.live:
                 try:
                     msg = pending.get(timeout=2)
                 except queue.Empty:
@@ -103,12 +103,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.fixture.clients.discard(pending)
 
     def do_POST(self):
-        if self.path not in ("/test/seed", "/test/enable", "/test/live"):
+        if self.path not in ("/test/seed", "/test/enable", "/test/live", "/test/pause", "/test/idle"):
             return self.reply(404, {"error": "No fixture route"})
         if self.headers.get("X-Gotify-Key") != self.fixture.token:
             return self.reply(401, {"error": "Unauthenticated fixture client"})
         if self.path == "/test/enable":
             self.fixture.live = True
+        elif self.path == "/test/pause":
+            self.fixture.live = False
+        elif self.path == "/test/idle":
+            self.fixture.inject([
+                message(106, 1, f"{self.fixture.label or 'First'} idle backup", "Synthetic offline backup."),
+                message(107, 2, f"{self.fixture.label or 'First'} idle health", "Synthetic offline health."),
+            ])
         elif self.path == "/test/live":
             self.fixture.inject([message(105, 1, f"{self.fixture.label or 'First'} live notification",
                                          "Synthetic live message.")], live=True)

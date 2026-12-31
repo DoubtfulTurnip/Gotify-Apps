@@ -286,6 +286,29 @@ try:
     screenshot("12-mark-all-read")
     print("PASS: opt-in group labels and copy actions, cancel destructive action, mark all read.")
 
+    # Background the test app, deliberately drop both established websocket
+    # connections, add two REST-only messages per server, and reconnect.
+    # This exercises real idle/background session recovery, not Android Doze.
+    shell("input", "keyevent", "3")
+    for port, token in ((18765, "fixture-client-token"), (18766, "second-fixture-token")):
+        seed(port, "pause", token)
+    time.sleep(4)
+    for port, token in ((18765, "fixture-client-token"), (18766, "second-fixture-token")):
+        seed(port, "idle", token)
+        seed(port, "enable", token)
+    shell("am", "start", "-n", f"{package}/com.github.gotify.init.InitializationActivity")
+    find(text="All (2)", timeout=100)
+    find(text="Live", timeout=60)
+    find(text="First idle backup", timeout=45)
+    assert not any(n.attrib.get("text", "").startswith("Second idle") for n in tree().iter("node"))
+    screenshot("13-idle-recovery")
+    tap(find(desc="More options"))
+    tap(find(text="Servers"))
+    find(text="http://127.0.0.1:18765 (2)", timeout=30)
+    find(text="http://127.0.0.1:18766 (3)", timeout=100)
+    screenshot("14-idle-isolated-counts")
+    print("PASS: backgrounded app, two dropped streams, REST-only messages across both apps and servers, reconnect and isolated counts.")
+
 
 except Exception:
     try:
