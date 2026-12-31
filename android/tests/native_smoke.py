@@ -39,7 +39,7 @@ def find(resource_id=None, text=None, desc=None, timeout=35):
                     return node
                 if desc and node.attrib.get("content-desc", "").casefold() == desc.casefold():
                     return node
-                if text and node.attrib.get("text", "").casefold() == text.casefold():
+                if text and node.attrib.get("text", "").replace(chr(8217), chr(39)).casefold() == text.replace(chr(8217), chr(39)).casefold():
                     return node
         except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             pass
@@ -163,9 +163,14 @@ try:
     screenshot("08-isolated-counts")
     shell("input", "keyevent", "4")
     shell("cmd", "statusbar", "expand-notifications")
+    screenshot("09-shade")
     tap(find(text="First live notification", timeout=30))
     time.sleep(2)
     screenshot("09a-notification-tap")
+    print(shell("logcat", "-d", "-s", "GotifyProfileRoute:I", "*:S"))
+    registry = ET.fromstring(shell("run-as", package, "cat", "shared_prefs/gotify-profiles.xml"))
+    active = next((n.text for n in registry if n.attrib.get("name") == "active"), None)
+    assert active == "primary", "Notification tap did not select primary profile"
     find(text="First live notification", timeout=45)
     find(text="All (2)", timeout=20)
     assert not any(n.attrib.get("text") == "Second live notification" for n in tree().iter("node"))
@@ -179,6 +184,39 @@ try:
     find(text="? Backups (1)")
     screenshot("10-restart")
     print("PASS: two real WebSocket streams, overlapping IDs and duplicate frame isolation, notification profile tap and process restart.")
+    # Optional presentation settings are off until chosen.
+    assert not any(n.attrib.get("resource-id") == f"{package}:id/group_heading" for n in tree().iter("node"))
+    tap(find(text="First live notification"))
+    assert not any(n.attrib.get("resource-id") == f"{package}:id/message_copy" for n in tree().iter("node"))
+    tap(find(text="First live notification"))
+    tap(find(desc="Open navigation drawer"))
+    tap(find(text="Settings"))
+
+    def scroll_to(text):
+        for attempt in range(5):
+            try:
+                return find(text=text, timeout=4)
+            except AssertionError:
+                shell("input", "swipe", "150", "520", "150", "220", "350")
+        return find(text=text)
+
+    tap(scroll_to("Group loaded messages by app"))
+    tap(scroll_to("Show quick message actions"))
+    shell("input", "keyevent", "4")
+    find(text="Backups")
+    tap(find(text="First live notification"))
+    find(text="Copy message")
+    screenshot("11-optional-actions")
+    tap(find(text="Copy message"))
+    tap(find(desc="Delete message"))
+    tap(find(text="CANCEL"))
+    find(text="First live notification")
+    tap(find(desc="More options"))
+    tap(find(text="Mark all read"))
+    find(text="All (0)")
+    screenshot("12-mark-all-read")
+    print("PASS: opt-in group labels and copy actions, cancel destructive action, mark all read.")
+
 
 except Exception:
     try:

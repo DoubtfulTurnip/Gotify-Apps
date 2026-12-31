@@ -9,13 +9,25 @@
     android:background="?android:colorBackground">
 
     <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/group_heading"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:textStyle="bold"
+        android:accessibilityHeading="true"
+        android:visibility="gone"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <com.google.android.material.textview.MaterialTextView
         android:id="@+id/message_date"
         android:layout_width="wrap_content"
         android:layout_height="20dp"
         android:layout_marginEnd="8dp"
         tools:text="1 hour ago"
         app:layout_constraintEnd_toStartOf="@+id/message_delete"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toBottomOf="@id/group_heading" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/message_title"
@@ -28,7 +40,7 @@
         android:textStyle="bold"
         app:layout_constraintEnd_toStartOf="@+id/message_date"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toBottomOf="@id/group_heading" />
 
     <ImageView
         android:id="@+id/message_image"
@@ -63,7 +75,7 @@
         android:contentDescription="@string/delete_message"
         app:layout_constraintBottom_toBottomOf="@+id/message_date"
         app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/group_heading"
         app:srcCompat="@drawable/ic_delete" />
 
     <com.google.android.material.button.MaterialButton
@@ -75,4 +87,16 @@
         android:visibility="gone"
         app:layout_constraintTop_toBottomOf="@id/message_text"
         app:layout_constraintStart_toStartOf="@id/message_text" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/message_copy"
+        style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:textAllCaps="false"
+        android:text="@string/ext_copy_message"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/load_images"
+        app:layout_constraintStart_toStartOf="@id/message_text" />
+
 </androidx.constraintlayout.widget.ConstraintLayout>

@@ -35,6 +35,7 @@
         <SwitchPreferenceCompat android:key="show_search" android:title="Show search and unread filter" android:defaultValue="false" />
         <SwitchPreferenceCompat android:key="group_by_app" android:title="Group loaded messages by app" android:defaultValue="false" />
         <SwitchPreferenceCompat android:key="priority_emphasis" android:title="Emphasise high priority" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="quick_actions" android:title="@string/ext_quick_actions" android:defaultValue="false" />
         <SwitchPreferenceCompat android:key="hide_previews" android:title="Hide message previews" android:defaultValue="false" />
     </PreferenceCategory>
 

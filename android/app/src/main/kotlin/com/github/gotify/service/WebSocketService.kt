@@ -253,6 +253,8 @@ internal class WebSocketService : Service() {
 
     private fun profileIntent(profileId: String, id: Long): Intent =
         Intent(this, ProfileSwitchActivity::class.java)
+            .setAction("$packageName.OPEN_PROFILE")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             .setData("gotifyext-internal://profile/$profileId/$id".toUri())
             .putExtra(PROFILE_EXTRA, profileId)
 

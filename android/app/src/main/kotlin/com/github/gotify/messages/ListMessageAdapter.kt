@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.PersistableBundle
 import android.text.format.DateUtils
 import android.text.util.Linkify
 import android.view.LayoutInflater
@@ -44,6 +45,7 @@ internal class ListMessageAdapter(
     private val settings: Settings,
     private val imageLoader: ImageLoader,
     private val onRead: () -> Unit,
+    private val appName: (Long) -> String?,
     private val delete: Delete
 ) : ListAdapter<MessageWithImage, ListMessageAdapter.ViewHolder>(DiffCallback) {
     private val prefs: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
@@ -85,6 +87,10 @@ internal class ListMessageAdapter(
         val message = currentList[position]
         val id = message.message.id
         val appId = message.message.appid
+        val grouped = InboxPreferences.displayOption(context, "group_by_app")
+        val startsGroup = grouped && (position == 0 || currentList[position - 1].message.appid != appId)
+        holder.groupHeading.visibility = if (startsGroup) View.VISIBLE else View.GONE
+        if (startsGroup) holder.groupHeading.text = appName(appId) ?: context.getString(R.string.ext_application_id, appId)
         val isExpanded = id in expanded
         val showImages = isExpanded && (InboxPreferences.remoteImages(context) || id in explicitImages)
         holder.message.maxLines = if (isExpanded) Int.MAX_VALUE else 2
@@ -128,6 +134,8 @@ internal class ListMessageAdapter(
         holder.setDateTime(message.message.date, timeFormat == timeFormatRelative)
         holder.date.setOnClickListener { holder.switchTimeFormat() }
 
+        holder.copy.visibility = if (isExpanded && InboxPreferences.displayOption(context, "quick_actions")) View.VISIBLE else View.GONE
+        holder.copy.setOnClickListener { holder.copyMessage() }
         holder.delete.setOnClickListener {
             delete.delete(message.message)
         }
@@ -152,6 +160,8 @@ internal class ListMessageAdapter(
         lateinit var date: TextView
         lateinit var delete: ImageButton
         lateinit var loadImages: TextView
+        lateinit var copy: TextView
+        lateinit var groupHeading: TextView
 
         private var relativeTimeFormat = true
         private lateinit var dateTime: OffsetDateTime
@@ -165,6 +175,8 @@ internal class ListMessageAdapter(
                 date = binding.messageDate
                 delete = binding.messageDelete
                 loadImages = binding.loadImages
+                copy = binding.messageCopy
+                groupHeading = binding.groupHeading
             } else if (binding is MessageItemCompactBinding) {
                 image = binding.messageImage
                 message = binding.messageText
@@ -172,6 +184,8 @@ internal class ListMessageAdapter(
                 date = binding.messageDate
                 delete = binding.messageDelete
                 loadImages = binding.loadImages
+                copy = binding.messageCopy
+                groupHeading = binding.groupHeading
             }
         }
 
@@ -204,19 +218,20 @@ internal class ListMessageAdapter(
             date.text = text
         }
 
+        fun copyMessage() {
+            val context = itemView.context
+            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager?
+            val clip = ClipData.newPlainText("GotifyMessageContent", message.text.toString())
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean("android.content.extra.IS_SENSITIVE", true)
+            }
+            clipboard?.setPrimaryClip(clip)
+            if (clipboard != null) Toast.makeText(context, context.getString(R.string.message_copied_to_clipboard), Toast.LENGTH_SHORT).show()
+        }
+
         private fun enableCopyToClipboard() {
-            super.itemView.setOnLongClickListener { view: View ->
-                val clipboard = view.context
-                    .getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager?
-                val clip = ClipData.newPlainText("GotifyMessageContent", message.text.toString())
-                if (clipboard != null) {
-                    clipboard.setPrimaryClip(clip)
-                    Toast.makeText(
-                        view.context,
-                        view.context.getString(R.string.message_copied_to_clipboard),
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+            itemView.setOnLongClickListener {
+                copyMessage()
                 true
             }
         }

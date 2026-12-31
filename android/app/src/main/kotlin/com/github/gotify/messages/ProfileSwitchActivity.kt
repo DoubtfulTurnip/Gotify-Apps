@@ -13,9 +13,12 @@ internal class ProfileSwitchActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val id = intent.getStringExtra(WebSocketService.PROFILE_EXTRA)
-        if (id != null && id in Settings.profiles(this) && Settings(this, id).tokenExists()) {
+        val valid = id != null && id in Settings.profiles(this) && Settings(this, id).tokenExists()
+        android.util.Log.i("GotifyProfileRoute", "Notification route valid=$valid")
+        if (valid && id != null) {
             if (id != Settings.activeProfile(this)) CoilInstance.evict(this)
             Settings.selectProfile(this, id)
+            android.util.Log.i("GotifyProfileRoute", "Profile selected")
         }
         // Notification taps can arrive while another profile is visible.
         // Replace the stale task instead of resuming its old profile ViewModel.

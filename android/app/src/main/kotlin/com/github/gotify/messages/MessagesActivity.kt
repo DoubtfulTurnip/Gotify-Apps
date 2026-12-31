@@ -116,7 +116,8 @@ internal class MessagesActivity :
             this,
             viewModel.settings,
             CoilInstance.get(this),
-            onRead = { refreshAppFilters() }
+            onRead = { refreshAppFilters() },
+            appName = { id -> viewModel.appsHolder.get().firstOrNull { it.id == id }?.name }
         ) { message ->
             scheduleDeletion(message)
         }
@@ -252,6 +253,8 @@ internal class MessagesActivity :
         val apps = viewModel.appsHolder.get()
         val all = com.google.android.material.chip.Chip(this).apply {
             text = getString(R.string.ext_all_count, InboxPreferences.count(this@MessagesActivity))
+            chipIcon = ContextCompat.getDrawable(this@MessagesActivity, R.drawable.ic_dashboard)
+            isChipIconVisible = true
             isCheckable = true
             isChecked = viewModel.appId == MessageState.ALL_MESSAGES
             setOnClickListener { selectInboxApp(MessageState.ALL_MESSAGES, "") }
@@ -265,6 +268,8 @@ internal class MessagesActivity :
                     text = getString(if (InboxPreferences.isPinned(this@MessagesActivity, app.id)) R.string.ext_pinned_count else R.string.ext_app_count, app.name, InboxPreferences.count(this@MessagesActivity, app.id))
                     isCheckable = true
                     isChecked = viewModel.appId == app.id
+                    chipIcon = ContextCompat.getDrawable(this@MessagesActivity, R.drawable.ic_app_notification)
+                    isChipIconVisible = true
                     setOnClickListener { selectInboxApp(app.id, app.name) }
                 }
                 container.addView(chip)
@@ -817,6 +822,7 @@ internal class MessagesActivity :
 
     private fun ListMessageAdapter.updateList(list: List<MessageWithImage>) {
         this.submitList(if (this.currentList == list) list.toList() else list) {
+            if (InboxPreferences.displayOption(this@MessagesActivity, "group_by_app")) notifyDataSetChanged()
             val topChild = binding.messagesView.getChildAt(0)
             if (topChild != null && topChild.top == 0) {
                 binding.messagesView.scrollToPosition(0)
