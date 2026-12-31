@@ -3,6 +3,7 @@
 import argparse
 import re
 import subprocess
+import struct
 import time
 from urllib.request import Request, urlopen
 from pathlib import Path
@@ -20,26 +21,28 @@ package = "io.github.doubtfulturnip.gotifyext"
 screens = Path(args.screens)
 screens.mkdir(parents=True, exist_ok=True)
 
-def run(*command, **kwargs):
-    return subprocess.run(adb + list(command), check=True, capture_output=True, timeout=45, **kwargs)
+def run(*command, timeout=45, **kwargs):
+    return subprocess.run(adb + list(command), check=True, capture_output=True, timeout=timeout, **kwargs)
 
 def shell(*command):
     return run("shell", *command, text=True).stdout
 
 def tree():
-    shell("uiautomator", "dump", "/sdcard/gotify-ext-smoke.xml")
-    return ET.fromstring(shell("cat", "/sdcard/gotify-ext-smoke.xml"))
-
+    # A failed dump can return a zero exit status. Never read a stale UI tree.
+    path = "/sdcard/gotify-ext-smoke.xml"
+    shell("rm", "-f", path)
+    run("shell", "uiautomator", "dump", path, timeout=20)
+    return ET.fromstring(shell("cat", path))
 def find(resource_id=None, text=None, desc=None, timeout=35):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
             for node in tree().iter("node"):
-                if resource_id and node.attrib.get("resource-id") == f"{package}:id/{resource_id}":
+                if resource_id and (node.attrib.get("resource-id") == f"{package}:id/{resource_id}" or (resource_id.startswith("system:") and node.attrib.get("resource-id", "").endswith("/" + resource_id.removeprefix("system:")))):
                     return node
                 if desc and node.attrib.get("content-desc", "").casefold() == desc.casefold():
                     return node
-                if text and node.attrib.get("text", "").replace(chr(8217), chr(39)).casefold() == text.replace(chr(8217), chr(39)).casefold():
+                if text and node.attrib.get("text", "").replace(chr(8217), chr(39)).strip().casefold() == text.replace(chr(8217), chr(39)).strip().casefold():
                     return node
         except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
             pass
@@ -47,9 +50,36 @@ def find(resource_id=None, text=None, desc=None, timeout=35):
     raise AssertionError(f"UI element absent: {resource_id or text or desc}")
 
 def tap(node):
-    bounds = list(map(int, re.findall(r"\d+", node.attrib["bounds"])))
-    shell("input", "tap", str((bounds[0] + bounds[2]) // 2), str((bounds[1] + bounds[3]) // 2))
+    match = re.fullmatch(r"\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", node.attrib["bounds"])
+    assert match, "Invalid accessibility bounds"
+    left, top, right, bottom = map(int, match.groups())
+    assert right > left and bottom > top, "Empty accessibility bounds"
+    shell("input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+    time.sleep(.3)
 
+
+def tap_system_notification(title):
+    deadline = time.monotonic() + 35
+    while time.monotonic() < deadline:
+        try:
+            root = tree()
+            parents = {child: parent for parent in root.iter() for child in parent}
+            matching = next((n for n in root.iter("node")
+                             if n.attrib.get("package") == "com.android.systemui" and
+                             n.attrib.get("text") == title), None)
+            if matching is not None:
+                node = matching
+                while node in parents and node.attrib.get("clickable") != "true":
+                    node = parents[node]
+                assert node.attrib.get("clickable") == "true", "Notification row not clickable"
+                screenshot("09-shade")
+                print("Synthetic notification bounds:", node.attrib.get("resource-id"), node.attrib.get("bounds"))
+                tap(node)
+                return
+        except (ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            pass
+        time.sleep(.5)
+    raise AssertionError("Actual system notification card absent")
 def screenshot(name):
     png = run("exec-out", "screencap", "-p").stdout
     if not png.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -81,7 +111,22 @@ try:
     sdk = int(shell("getprop", "ro.build.version.sdk").strip())
     if sdk >= 33:
         # Denying actual Android permission must leave the inbox usable.
-        tap(find(text="Don't allow", timeout=45))
+        try:
+            deny = find(resource_id="system:permission_deny_button", timeout=20)
+        except AssertionError:
+            deny = find(text="Don't allow", timeout=20)
+        screenshot("02-permission-prompt")
+        print("Synthetic denial button bounds:", deny.attrib.get("resource-id"), deny.attrib.get("bounds"))
+        tap(deny)
+        time.sleep(2)
+        # Some Android 35 emulator permission overlays ignore the first tap.
+        # Use the captured fixture's known button position only if the actual
+        # permission controller is still foreground, never a real device.
+        activities = shell("dumpsys", "activity", "activities")
+        if any("permissioncontroller" in line.lower() and "resumed" in line.lower() for line in activities.splitlines()):
+            png = run("exec-out", "screencap", "-p").stdout
+            width, height = struct.unpack(">II", png[16:24])
+            shell("input", "tap", str(width // 2), str(round(height * .625)))
         find(text="Backup complete", timeout=60)
         note = find(resource_id="notification_permission_note")
         screenshot("02a-notifications-denied")
@@ -163,11 +208,11 @@ try:
     screenshot("08-isolated-counts")
     shell("input", "keyevent", "4")
     shell("cmd", "statusbar", "expand-notifications")
-    screenshot("09-shade")
-    tap(find(text="First live notification", timeout=30))
+    tap_system_notification("First live notification")
     time.sleep(2)
     screenshot("09a-notification-tap")
     print(shell("logcat", "-d", "-s", "GotifyProfileRoute:I", "*:S"))
+    print("Activity routes:", [line for line in shell("logcat", "-d", "-s", "ActivityTaskManager:I", "*:S").splitlines() if package in line][-8:])
     registry = ET.fromstring(shell("run-as", package, "cat", "shared_prefs/gotify-profiles.xml"))
     active = next((n.text for n in registry if n.attrib.get("name") == "active"), None)
     assert active == "primary", "Notification tap did not select primary profile"
