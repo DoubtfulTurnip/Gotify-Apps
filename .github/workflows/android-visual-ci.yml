@@ -1,0 +1,61 @@
+name: Android visual candidate
+on:
+  pull_request:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android-ci.yml'
+      - '.github/workflows/android-visual-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-visual-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install official Android SDK and emulator
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-30;default;x86_64"
+      - name: Build debug APK (debug signature only)
+        working-directory: android
+        run: ./gradlew --no-daemon :app:lintDebug :app:assembleDebug
+      - name: Boot isolated emulator and exercise real UI
+        working-directory: android
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          # GitHub-hosted runner hardware acceleration is required.
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          echo no | avdmanager create avd --force --name gotify-ci --package "system-images;android-30;default;x86_64"
+          python3 tests/fixture_server.py > "$RUNNER_TEMP/gotify-fixture.log" 2>&1 &
+          fixture=$!
+          emulator -avd gotify-ci -port 5556 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect > "$RUNNER_TEMP/gotify-emulator.log" 2>&1 &
+          emu=$!
+          trap 'kill "$fixture" "$emu" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            state="$(timeout 4 adb -s emulator-5556 shell getprop sys.boot_completed 2>/dev/null || true)"
+            if [[ "$state" = 1 ]]; then break; fi
+            sleep 4
+          done
+          test "$state" = 1
+          adb -s emulator-5556 shell input keyevent 82
+          python3 tests/native_smoke.py --serial emulator-5556 --apk app/build/outputs/apk/debug/app-debug.apk --screens "$RUNNER_TEMP/gotify-screens"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: native-ui-evidence
+          path: |
+            ${{ runner.temp }}/gotify-screens/*.png
+            ${{ runner.temp }}/gotify-emulator.log
+          retention-days: 7
+          if-no-files-found: warn

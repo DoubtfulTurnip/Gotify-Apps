@@ -1,0 +1,38 @@
+name: Android CI
+
+on:
+  pull_request:
+    paths: ['android/**', '.github/workflows/android-ci.yml']
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Pure inbox and delivery regression tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/inbox-test"
+          javac -d "$RUNNER_TEMP/inbox-test" android/app/src/main/java/com/github/gotify/InboxIndex.java android/app/src/main/java/com/github/gotify/DeliveryIndex.java android/tests/InboxIndexTest.java android/tests/DeliveryIndexTest.java
+          java -ea -cp "$RUNNER_TEMP/inbox-test" InboxIndexTest
+          java -ea -cp "$RUNNER_TEMP/inbox-test" DeliveryIndexTest
+      - name: Check native code and resources
+        working-directory: android
+        run: ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug

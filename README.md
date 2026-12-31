@@ -4,7 +4,7 @@
 
 # Gotify Notifications
 
-**A compact, dependable browser inbox for your self-hosted Gotify server.**
+**A compact, dependable inbox for your self-hosted Gotify server.**
 
 [![Latest signed release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Ext?label=release)](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest)
 [![CI](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml)
@@ -48,6 +48,8 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 
 
 ## Installation
+
+An independent native Android client is under development in [android/](android/). Android release assets will use separate `android-v*` tags; browser release tags remain `v*`. Only install signed platform releases. The Android candidate is not yet a published release.
 
 1. Download the Mozilla-signed XPI from the [releases](../../releases) page.
 2. Open Firefox or LibreWolf, go to `about:addons`, and choose **Install Add-on From File**.
@@ -117,6 +119,8 @@ See [BUILD.md](BUILD.md) for more details.
 This is a fork of [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext), originally created by Stewart Thomson. This extension is an unofficial Gotify client and is not affiliated with the Gotify project.
 
 The artwork comes from [gotify/logo](https://github.com/gotify/logo) and is distributed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The original Go gopher was designed by [Renée French](https://reneefrench.blogspot.com/). The upstream logo project also credits Choi Wong and Pander Musubi for the notification icon. The extension uses browser-icon-sized copies of the artwork.
+
+The native Android subtree is based on the MIT-licensed [gotify/android](https://github.com/gotify/android) project. Its [upstream copyright and licence](android/LICENSE) and [source provenance](android/UPSTREAM.md) are preserved. There is no new repository-wide licence.
 
 No repository-wide software licence is declared in either this fork or its upstream repository. The artwork licence applies to the artwork only, not the extension source code. Dependencies retain their respective licences.
 
