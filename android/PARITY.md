@@ -20,6 +20,10 @@ battery restrictions, foreground service and notification channels remain native
 | Stable foreground notifications | Independent foreground websocket sessions per configured profile | Android notification permission, battery, process restart, boot, pending intent isolation |
 | Signed release | Separate packaging identity and inactive signing template | Native CI + screenshots, privacy scan, dedicated approved key, signature/manifest/hash inspection |
 
+## Verified native device evidence
+
+Hosted hardware-emulator run [52881433560](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/runs/52881433560) passed real token login, clean Markdown, fallback REST catch-up, exact unread counts, application filter and mark-app-read, and pinning an app with zero unread. Five real synthetic screenshots were visually reviewed; representative captures are in [docs/images](docs/images). Other table items remain release gates.
+
 ## Build and release constraints
 
 No signing secret is required for CI. Never reuse an existing app key or the

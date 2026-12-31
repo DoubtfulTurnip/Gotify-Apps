@@ -2,19 +2,33 @@
 
 <img src="src/assets/logo-128.png" width="88" alt="Gotify Notifications logo">
 
-# Gotify Notifications
+# Gotify Apps
 
-**A compact, dependable inbox for your self-hosted Gotify server.**
+**Independent clients for your self-hosted Gotify notifications.**
 
-[![Latest signed release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Ext?label=release)](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest)
+[![Latest signed browser release](https://img.shields.io/github/v/release/DoubtfulTurnip/Gotify-Ext?filter=v%2A&label=browser%20release)](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest)
 [![CI](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DoubtfulTurnip/Gotify-Ext/actions/workflows/ci.yml)
 ![Firefox and LibreWolf](https://img.shields.io/badge/browser-Firefox%20%7C%20LibreWolf-6b65b9)
+![Android status](https://img.shields.io/badge/Android-development%20candidate-3ddc84)
 
-[Download latest signed XPI](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Ext/issues)
+[Browser download](https://github.com/DoubtfulTurnip/Gotify-Ext/releases/latest) · [Setup guide](#connect-to-your-server) · [Report an issue](https://github.com/DoubtfulTurnip/Gotify-Ext/issues)
 
 </div>
 
-A streamlined browser extension for [Gotify](https://gotify.net/), with secure setup, reliable background recovery and a clean inbox. No additional server software required.
+An unofficial collection of clients for [Gotify](https://gotify.net/). Connect to your **own server** with a client token; no additional service or hardcoded server address is required. Gotify Apps is not affiliated with the official Gotify project.
+
+## Downloads
+
+| App | Availability | Download and guide |
+| :--- | :--- | :--- |
+| Gotify Notifications | Firefox and LibreWolf; signed **v0.8.1** | [Latest signed XPI](../../releases/latest) · [Setup](#connect-to-your-server) |
+| Gotify Ext for Android | Native Android 8.0+; development candidate | [Android guide](android/README.md) · No signed public APK yet |
+
+The apps share feature goals, but retain independent versions, application identifiers and platform-appropriate signing. Android release tags use `android-v*`; browser version tags stay `v*`. Android releases will not replace the latest Firefox download. [Release and maintenance guide](docs/RELEASING.md).
+
+## Browser extension
+
+A streamlined browser notification inbox, with secure setup, background recovery and a compact app filter bar.
 
 | Compact inbox | Image and privacy settings | Secure setup |
 | :---: | :---: | :---: |
@@ -24,15 +38,18 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 
 ## Contents
 
-- [Features](#features)
+- [Downloads](#downloads)
+- [Browser extension features](#features)
+- [Native Android](#native-android)
 - [Installation](#installation)
 - [Connect to your server](#connect-to-your-server)
 - [Instant notifications](#instant-notifications-server-administrators)
 - [Connection status and catch-up](#connection-status-and-catch-up)
 - [Markdown](#markdown)
 - [Building from source](#building-from-source)
+- [Release and versioning](docs/RELEASING.md)
 - [Contributing and security](#contributing-and-security)
-- [Credits](#credits)
+- [Credits](#credits-and-licensing)
 
 ## Features
 
@@ -48,8 +65,6 @@ A streamlined browser extension for [Gotify](https://gotify.net/), with secure s
 
 
 ## Installation
-
-An independent native Android client is under development in [android/](android/). Android release assets will use separate `android-v*` tags; browser release tags remain `v*`. Only install signed platform releases. The Android candidate is not yet a published release.
 
 1. Download the Mozilla-signed XPI from the [releases](../../releases) page.
 2. Open Firefox or LibreWolf, go to `about:addons`, and choose **Install Add-on From File**.
@@ -93,6 +108,17 @@ Pinned applications store only server and application IDs in this browser profil
 
 Send messages with the Gotify extra `client::display.contentType` set to `text/markdown`. Markdown, code, plain HTTP(S) links and the Gotify notification image extras are supported. Remote message images are click-to-load by default. To load images automatically when opening a notification, select **Settings → Privacy and images → Load images automatically**. Your choice is saved in this browser profile only; collapsed messages do not fetch their images. External image hosts may learn when an image is requested. Turn the setting off at any time to restore click-to-load. The extension never forwards your Gotify client token to image hosts.
 
+## Native Android
+
+The native app is based on upstream Gotify Android and is a **development candidate**, not a released APK. It uses a separate application identity, Android Keystore-protected tokens, per-server state, live and periodic checks, local unread counts and application pins. Hardware-emulator CI has verified token setup, Markdown display, missed-message recovery, app filtering, mark-read and pinning with synthetic messages.
+
+| Setup | Inbox | Application pins |
+| :---: | :---: | :---: |
+| <img src="android/docs/images/setup.png" width="240" alt="Gotify Ext Android setup with server address field"> | <img src="android/docs/images/inbox.png" width="240" alt="Android notification inbox with clean Markdown preview"> | <img src="android/docs/images/pins.png" width="240" alt="Android app filter with pinned application and unread count"> |
+
+*Actual Android emulator screenshots use synthetic test data only.*
+
+See the [Android guide](android/README.md) and [cross-platform feature contract](android/PARITY.md) for verified capabilities and release gates. Do not install a debug APK as a daily-use release.
 ## Building from source
 
 Requires Node.js 22 or newer supported by the Angular version in the lockfile.
@@ -116,11 +142,11 @@ See [BUILD.md](BUILD.md) for more details.
 
 ## Credits and licensing
 
-This is a fork of [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext), originally created by Stewart Thomson. This extension is an unofficial Gotify client and is not affiliated with the Gotify project.
+The browser extension is a fork of [StewartThomson/Gotify-Ext](https://github.com/StewartThomson/Gotify-Ext), originally created by Stewart Thomson. The upstream browser source is credited; its licensing remains unresolved. Neither app is affiliated with the official Gotify project.
 
 The artwork comes from [gotify/logo](https://github.com/gotify/logo) and is distributed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The original Go gopher was designed by [Renée French](https://reneefrench.blogspot.com/). The upstream logo project also credits Choi Wong and Pander Musubi for the notification icon. The extension uses browser-icon-sized copies of the artwork.
 
-The native Android subtree is based on the MIT-licensed [gotify/android](https://github.com/gotify/android) project. Its [upstream copyright and licence](android/LICENSE) and [source provenance](android/UPSTREAM.md) are preserved. There is no new repository-wide licence.
+The native Android subtree is based on the MIT-licensed [gotify/android](https://github.com/gotify/android) project, copyright © 2018 Gotify and its contributors. Its [original MIT licence](android/LICENSE) and exact [source provenance](android/UPSTREAM.md) are preserved. No repository-wide licence is asserted.
 
 No repository-wide software licence is declared in either this fork or its upstream repository. The artwork licence applies to the artwork only, not the extension source code. Dependencies retain their respective licences.
 

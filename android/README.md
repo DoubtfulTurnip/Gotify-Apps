@@ -5,8 +5,7 @@ ID: `io.github.doubtfulturnip.gotifyext`. Android source is MIT-licensed
 ([LICENSE](LICENSE)); see [provenance](UPSTREAM.md). This is not an official
 Gotify release or a replacement for an installed official Gotify APK.
 
-This is a **pre-release source candidate**, not a published or
-verified Android build. The browser version remains unchanged.
+This is a **development candidate**, not a published signed Android release. The hosted native build and hardware-emulator smoke test have passed; remaining release gates are listed below. The browser version remains unchanged.
 
 ## Candidate changes
 
@@ -22,10 +21,10 @@ verified Android build. The browser version remains unchanged.
 
 ## Remaining release gates
 
-See [PARITY.md](PARITY.md). Build with Android SDK 36 and JDK 17+:
+See [PARITY.md](PARITY.md). Build with Android SDK 36 and JDK 21:
 
 ```sh
-./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
 ```
 
 Use a synthetic Gotify server and an Android emulator/device. Capture and inspect
