@@ -4,6 +4,7 @@ import json
 import pathlib
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 spec = importlib.util.spec_from_file_location("suite_release", pathlib.Path(__file__).with_name("suite-release.py"))
@@ -41,6 +42,16 @@ class SuiteTests(unittest.TestCase):
         m["apps"].pop()
         with self.assertRaises(ValueError):
             suite.validate(m)
+
+    def test_draft_discovered_by_id_not_tag(self):
+        draft = {"tag_name": "suite-v1.0.0", "draft": True, "id": 123}
+        with patch.object(suite, "all_releases", return_value=[draft]), patch.object(suite, "api", return_value=draft) as api:
+            self.assertEqual(suite.find_draft("suite-v1.0.0"), draft)
+            api.assert_called_once_with("releases/123")
+        for records in ([], [dict(draft, draft=False)], [draft, draft]):
+            with patch.object(suite, "all_releases", return_value=records):
+                with self.assertRaises(ValueError):
+                    suite.find_draft("suite-v1.0.0")
 
     def test_checksum_and_xpi_metadata(self):
         app = MANIFEST["apps"][0]

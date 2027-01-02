@@ -39,9 +39,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/suite-release.py assemble "$RUNNER_TEMP/suite"
+      - name: Install verified official Android signing tools
+        run: bash android/tests/install-sdk.sh "build-tools;36.0.0"
       - name: Verify Android’s existing signature, version and package
         run: |
-          bash android/tests/install-sdk.sh "build-tools;36.0.0"
           manifest=suite-release.json
           apk="$(jq -r '.apps[] | select(.app == "android") | .asset' "$manifest")"
           version="$(jq -r '.apps[] | select(.app == "android") | .version' "$manifest")"
