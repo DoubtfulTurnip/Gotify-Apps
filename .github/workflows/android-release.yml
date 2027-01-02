@@ -1,0 +1,195 @@
+name: Android release
+# Main-only release path with dedicated Android signing secrets and pinned certificate.
+on:
+  workflow_run:
+    workflows: ['Android CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: gotify-android-release
+  cancel-in-progress: false
+jobs:
+  plan:
+    if: >-
+      github.repository_id == '1168086007' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.id == 1168086007))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.plan.outputs.sha }}
+      run-id: ${{ steps.plan.outputs.run-id }}
+      version: ${{ steps.plan.outputs.version }}
+      version-code: ${{ steps.plan.outputs.version-code }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$sha"
+          run_id="$EVENT_RUN"
+          if [[ -z "$run_id" ]]; then
+            run_id="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/android-ci.yml/runs" \
+              -f branch=main -f event=push -f status=success -f head_sha="$sha" -f per_page=1 \
+              --jq '.workflow_runs[0].id // empty')"
+          fi
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          run="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")"
+          jq -e --arg sha "$sha" '.head_sha == $sha and .head_branch == "main" and .event == "push" and .conclusion == "success" and .head_repository.id == 1168086007 and .path == ".github/workflows/android-ci.yml"' <<< "$run" >/dev/null
+          version="$(sed -n 's/.*versionName = "\([0-9][0-9.]*\)".*/\1/p' android/app/build.gradle.kts)"
+          code="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' android/app/build.gradle.kts)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$code" =~ ^[1-9][0-9]*$ ]]
+          tag="android-v$version"
+          test -s "android/release-notes/v$version.md"
+          printf 'sha=%s\nrun-id=%s\nversion=%s\nversion-code=%s\n' "$sha" "$run_id" "$version" "$code" >> "$GITHUB_OUTPUT"
+          # Successful API response required. Do not interpret a network/API failure as absence.
+          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | [.tag_name, .draft] | @tsv')"
+          if grep -Fx "$tag"$'\tfalse' <<< "$releases"; then
+            echo "Already published: $tag"
+            echo 'publish=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if grep -Fx "$tag"$'\ttrue' <<< "$releases" || git show-ref --verify --quiet "refs/tags/$tag"; then
+            echo "Existing draft or tag needs manual reconciliation: $tag" >&2
+            exit 1
+          fi
+          previous="$(git tag --list 'android-v*' --sort=-v:refname | sed -n '1p')"
+          if [[ -n "$previous" ]]; then
+            old_code="$(git show "$previous:android/app/build.gradle.kts" | sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p')"
+            [[ "$old_code" =~ ^[1-9][0-9]*$ ]]
+            test "$code" -gt "$old_code"
+            python3 - "$previous" "$version" <<'PY'
+          import sys
+          old = tuple(map(int, sys.argv[1].removeprefix("android-v").split(".")))
+          new = tuple(map(int, sys.argv[2].split(".")))
+          assert len(old) == len(new) == 3 and new > old, "Android version must increase"
+          PY
+          fi
+          echo 'publish=true' >> "$GITHUB_OUTPUT"
+  sign:
+    needs: plan
+    if: needs.plan.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    environment: gotify-android-release
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified official signing tools
+        run: bash android/tests/install-sdk.sh "build-tools;36.0.0"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: android-unsigned-release-candidate
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.plan.outputs.run-id }}
+          repository: ${{ github.repository }}
+          path: ${{ runner.temp }}/unsigned-android
+      - name: Sign only the trusted main candidate
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          VERSION_CODE: ${{ needs.plan.outputs.version-code }}
+          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
+          KEYSTORE_BASE64: ${{ secrets.GOTIFY_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.GOTIFY_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GOTIFY_ANDROID_KEY_ALIAS }}
+          EXPECTED_CERT: ${{ vars.GOTIFY_ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          input="$RUNNER_TEMP/unsigned-android"
+          (cd "$input" && sha256sum -c checksums.sha256)
+          test "$(cat "$input/source.sha")" = "$SOURCE_SHA"
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          bash android/tests/verify-release-apk.sh unsigned "$input/unsigned.apk" "$VERSION" "$VERSION_CODE"
+          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS"
+          [[ "${EXPECTED_CERT,,}" =~ ^[0-9a-f]{64}$ ]]
+          keystore="$(mktemp)"
+          cert="$(mktemp)"
+          trap 'rm -f "$keystore" "$cert"' EXIT
+          printf %s "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          keytool -exportcert -alias "$KEY_ALIAS" -keystore "$keystore" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD -file "$cert" >/dev/null
+          test "$(sha256sum "$cert" | cut -d' ' -f1)" = "${EXPECTED_CERT,,}"
+          apk="Gotify-Ext-Android-$VERSION.apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-type PKCS12 --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --out "$apk" "$input/unsigned.apk"
+          bash android/tests/verify-release-apk.sh signed "$apk" "$VERSION" "$VERSION_CODE" "$EXPECTED_CERT"
+          sha256sum "$apk" > "$apk.sha256"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: signed-android-apk
+          path: |
+            Gotify-Ext-Android-*.apk
+            Gotify-Ext-Android-*.apk.sha256
+          retention-days: 7
+          if-no-files-found: error
+  publish:
+    needs: [plan, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install verified official verification tools
+        run: bash android/tests/install-sdk.sh "build-tools;36.0.0"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: signed-android-apk
+      - name: Verify and publish exact Android release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          VERSION_CODE: ${{ needs.plan.outputs.version-code }}
+          SOURCE_SHA: ${{ needs.plan.outputs.sha }}
+          EXPECTED_CERT: ${{ vars.GOTIFY_ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$SOURCE_SHA"
+          apk="Gotify-Ext-Android-$VERSION.apk"
+          tag="android-v$VERSION"
+          sha256sum -c "$apk.sha256"
+          bash android/tests/verify-release-apk.sh signed "$apk" "$VERSION" "$VERSION_CODE" "$EXPECTED_CERT"
+          gh release create "$tag" "$apk" "$apk.sha256" --target "$SOURCE_SHA" --title "Gotify Ext for Android $VERSION" --notes-file "android/release-notes/v$VERSION.md" --draft --latest=false
+          # Validate GitHub's uploaded asset digests before publishing the draft.
+          draft="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$tag\")")"
+          jq -e --arg sha "$SOURCE_SHA" '.draft == true and .target_commitish == $sha and (.assets | length == 2)' <<< "$draft" >/dev/null
+          for asset in "$apk" "$apk.sha256"; do
+            expected="sha256:$(sha256sum "$asset" | cut -d' ' -f1)"
+            actual="$(jq -r --arg asset "$asset" '.assets[] | select(.name == $asset) | .digest' <<< "$draft")"
+            test "$actual" = "$expected"
+          done
+          gh release edit "$tag" --draft=false --latest=false
+          ref="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag")"
+          test "$(jq -r '.object.type' <<< "$ref")" = commit
+          test "$(jq -r '.object.sha' <<< "$ref")" = "$SOURCE_SHA"
+          gh release view "$tag" --json isDraft --jq .isDraft | grep -Fx false

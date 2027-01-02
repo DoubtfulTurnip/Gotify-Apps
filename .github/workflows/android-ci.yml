@@ -1,0 +1,161 @@
+name: Android CI
+
+on:
+  pull_request:
+    paths: ['android/**', '.github/workflows/android-ci.yml', '.github/workflows/android-release.yml']
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android-ci.yml', '.github/workflows/android-release.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: android-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  native-check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK 36
+        run: bash android/tests/install-sdk.sh "platforms;android-36" "build-tools;36.0.0"
+      - name: Pure inbox and delivery regression tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/inbox-test"
+          javac -d "$RUNNER_TEMP/inbox-test" android/app/src/main/java/com/github/gotify/InboxIndex.java android/app/src/main/java/com/github/gotify/DeliveryIndex.java android/tests/InboxIndexTest.java android/tests/DeliveryIndexTest.java
+          java -ea -cp "$RUNNER_TEMP/inbox-test" InboxIndexTest
+          java -ea -cp "$RUNNER_TEMP/inbox-test" DeliveryIndexTest
+      - name: Check native code and resources
+        working-directory: android
+        run: ./gradlew --no-daemon :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+      - name: Verify and retain debug-only test artifact
+        working-directory: android/app/build/outputs/apk/debug
+        run: |
+          test -s app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging app-debug.apk | grep -F "package: name='io.github.doubtfulturnip.gotifyext'"
+          sha256sum app-debug.apk > app-debug.apk.sha256
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-debug-test-only
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/debug/app-debug.apk.sha256
+          retention-days: 1
+          if-no-files-found: error
+      - name: Verify aligned unsigned release candidate
+        working-directory: android
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/.*versionName = "\([0-9][0-9.]*\)".*/\1/p' app/build.gradle.kts)"
+          code="$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' app/build.gradle.kts)"
+          mkdir -p "$RUNNER_TEMP/gotify-unsigned"
+          out="$RUNNER_TEMP/gotify-unsigned"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$out/unsigned.apk"
+          bash tests/verify-release-apk.sh unsigned "$out/unsigned.apk" "$version" "$code"
+          printf '%s\n' "$GITHUB_SHA" > "$out/source.sha"
+          (cd "$out" && sha256sum unsigned.apk source.sha > checksums.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: android-unsigned-release-candidate
+          path: ${{ runner.temp }}/gotify-unsigned/*
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+      - name: Generate Android-only SBOM with pinned scanner
+        working-directory: android
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/gotify-android-sbom"
+          mkdir -p "$out"
+          version="$(sed -n 's/.*versionName = "\([0-9][0-9.]*\)".*/\1/p' app/build.gradle.kts)"
+          ./gradlew --no-daemon --offline -I tests/runtime-inventory.gradle gotifyRuntimeInventory > "$RUNNER_TEMP/gotify-runtime-inventory.txt"
+          GRADLE_ARGS=--no-daemon npx --yes @cyclonedx/cdxgen@12.9.3 \
+            -t java --spec-version 1.6 --fail-on-error \
+            --project-name Gotify-Apps-Android --project-version "$version" \
+            --output "$out/bom.json" .
+          python3 tests/validate-android-sbom.py "$out/bom.json" "$RUNNER_TEMP/gotify-runtime-inventory.txt" "$out/runtime-coverage.json"
+          printf '%s\n' "$GITHUB_SHA" > "$out/source.sha"
+          (cd "$out" && sha256sum bom.json runtime-coverage.json source.sha > checksums.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-sbom
+          path: ${{ runner.temp }}/gotify-android-sbom/*
+          retention-days: 7
+          if-no-files-found: error
+
+  device:
+    needs: native-check
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35, 36]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install official Android SDK and emulator
+        run: bash android/tests/install-sdk.sh "platform-tools" "emulator" "system-images;android-${{ matrix.api }};default;x86_64"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: android-debug-test-only
+          path: ${{ runner.temp }}/gotify-debug-input
+      - name: Verify exact same-run debug APK
+        working-directory: ${{ runner.temp }}/gotify-debug-input
+        run: sha256sum -c app-debug.apk.sha256
+      - name: Boot isolated emulator and exercise real UI
+        working-directory: android
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          # GitHub-hosted runner hardware acceleration is required.
+          test -c /dev/kvm
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          export ANDROID_USER_HOME="$RUNNER_TEMP/gotify-android-user"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/gotify-avd"
+          mkdir -p "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME"
+          echo no | avdmanager create avd --force --name gotify-ci --package "system-images;android-${{ matrix.api }};default;x86_64" --path "$ANDROID_AVD_HOME/gotify-ci.avd"
+          test -s "$ANDROID_AVD_HOME/gotify-ci.ini"
+          emulator -list-avds | grep -Fx gotify-ci
+          adb start-server
+          python3 tests/fixture_server.py > "$RUNNER_TEMP/gotify-fixture.log" 2>&1 &
+          fixture=$!
+          emulator -avd gotify-ci -port 5556 -accel on -no-window -no-audio -no-boot-anim -no-snapshot -no-metrics -gpu swiftshader_indirect > "$RUNNER_TEMP/gotify-emulator.log" 2>&1 &
+          emu=$!
+          trap 'kill "$fixture" "$emu" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$emu" 2>/dev/null; then tail -80 "$RUNNER_TEMP/gotify-emulator.log"; exit 1; fi
+            state="$(timeout 4 adb -s emulator-5556 shell getprop sys.boot_completed 2>/dev/null || true)"
+            echo "Emulator boot attempt $attempt: ${state:-pending}"
+            if [[ "$state" = 1 ]]; then break; fi
+            sleep 4
+          done
+          test "$state" = 1
+          adb -s emulator-5556 shell input keyevent 82
+          python3 tests/native_smoke.py --serial emulator-5556 --apk "$RUNNER_TEMP/gotify-debug-input/app-debug.apk" --screens "$RUNNER_TEMP/gotify-screens"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: native-ui-evidence-api-${{ matrix.api }}
+          path: |
+            ${{ runner.temp }}/gotify-screens/*.png
+            ${{ runner.temp }}/gotify-emulator.log
+          retention-days: 7
+          if-no-files-found: warn

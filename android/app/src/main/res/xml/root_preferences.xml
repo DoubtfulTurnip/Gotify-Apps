@@ -1,0 +1,70 @@
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <PreferenceCategory app:title="@string/settings_appearance" >
+        <ListPreference
+            android:defaultValue="@string/theme_default"
+            android:entries="@array/mode"
+            android:entryValues="@array/mode"
+            android:key="@string/setting_key_theme"
+            android:title="@string/setting_theme" />
+
+        <ListPreference
+            android:defaultValue="@string/message_layout_value_normal"
+            android:entries="@array/message_layout_entries"
+            android:entryValues="@array/message_layout_values"
+            android:key="@string/setting_key_message_layout"
+            android:title="@string/setting_message_layout" />
+
+        <ListPreference
+            android:defaultValue="@string/time_format_value_relative"
+            android:entries="@array/time_format_entries"
+            android:entryValues="@array/time_format_values"
+            android:key="@string/setting_key_time_format"
+            android:title="@string/setting_time_format" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="@bool/exclude_from_recent"
+            android:key="@string/setting_key_exclude_from_recent"
+            android:title="@string/setting_exclude_from_recent"
+            app:singleLineTitle="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="Inbox options">
+        <SwitchPreferenceCompat android:key="show_search" android:title="Show search and unread filter" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="group_by_app" android:title="Group loaded messages by app" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="priority_emphasis" android:title="Emphasise high priority" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="quick_actions" android:title="@string/ext_quick_actions" android:defaultValue="false" />
+        <SwitchPreferenceCompat android:key="hide_previews" android:title="Hide message previews" android:defaultValue="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="Privacy and images">
+        <SwitchPreferenceCompat android:key="remote_images" android:title="Load remote images automatically" android:defaultValue="false" android:summary="External image hosts may see requests. Off by default." />
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/setting_notifications" >
+        <SwitchPreferenceCompat
+            android:enabled="false"
+            android:defaultValue="@bool/notification_channels"
+            android:key="@string/setting_key_notification_channels"
+            android:title="@string/setting_notification_channels"
+            app:singleLineTitle="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory app:title="@string/setting_connection">
+        <EditTextPreference
+            android:defaultValue="60"
+            android:inputType="numberSigned"
+            android:key="@string/setting_key_reconnect_delay"
+            android:title="@string/setting_reconnect_delay"
+            android:summary="@string/setting_reconnect_interval_summary" />
+        <SwitchPreferenceCompat
+            android:key="@string/setting_key_exponential_backoff"
+            android:title="@string/setting_exponential_backoff_title"
+            android:summary="@string/setting_exponential_backoff_summary"
+            android:defaultValue="true" />
+    </PreferenceCategory>
+
+</PreferenceScreen>

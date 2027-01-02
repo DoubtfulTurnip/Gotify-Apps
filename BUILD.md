@@ -1,4 +1,6 @@
-# Build Instructions
+# Browser extension build instructions
+
+For the native Android app, see [Android build and release gates](android/README.md). For independent versioning and signing, see [release guide](docs/RELEASING.md).
 
 ## Requirements
 
