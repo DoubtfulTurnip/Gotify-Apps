@@ -167,14 +167,26 @@ def verify_release(release, out, sha, tag, draft):
                 and remote[path.name]["size"] == path.stat().st_size, "Suite asset digest mismatch")
 
 
+def all_releases():
+    pages = json.loads(gh("api", "--paginate", "--slurp", f"repos/{REPO}/releases?per_page=100"))
+    return [r for page in pages for r in page]
+
+
+def find_draft(tag):
+    # The release-by-tag endpoint is for published releases. A draft can only
+    # be discovered through the authenticated releases list, then read by ID.
+    found = [r for r in all_releases() if r["tag_name"] == tag and r["draft"]]
+    require(len(found) == 1 and type(found[0]["id"]) is int, "Expected exactly one suite draft")
+    return api(f"releases/{found[0]['id']}")
+
+
 def publish(manifest, out, sha):
     verify_bundle(manifest, out)
     require(SHA.fullmatch(sha), "Invalid source commit")
     require(api("")["id"] == REPO_ID and api("git/ref/heads/main")["object"]["sha"] == sha,
             "Main changed after verification")
     tag = f"suite-v{manifest['suiteVersion']}"
-    releases = json.loads(gh("api", "--paginate", "--slurp", f"repos/{REPO}/releases?per_page=100"))
-    releases = [r for page in releases for r in page]
+    releases = all_releases()
     previous = [r for r in releases if r["tag_name"].startswith("suite-v")]
     matching = [r for r in previous if r["tag_name"] == tag]
     require(len(matching) <= 1, "Duplicate suite release")
@@ -204,7 +216,7 @@ def publish(manifest, out, sha):
         gh("release", "create", tag, *map(str, sorted(out.iterdir())), "--repo", REPO, "--draft",
            "--latest=false", "--target", sha, "--title", f"Gotify Apps {manifest['suiteVersion']}",
            "--notes", "\n".join(notes))
-        verify_release(api(f"releases/tags/{tag}"), out, sha, tag, True)
+        verify_release(find_draft(tag), out, sha, tag, True)
     gh("release", "edit", tag, "--repo", REPO, "--draft=false", "--latest")
     verify_release(api(f"releases/tags/{tag}"), out, sha, tag, False)
     ref = api(f"git/ref/tags/{tag}")["object"]
